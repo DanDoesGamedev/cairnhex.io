@@ -38,7 +38,7 @@ devquestions: *"What is the MVP win condition?"* A boss gives the 10-minute run 
 
 ## Do
 - The threat breakpoint at 200 (`data/threat.json`) has the op `spawn_boss: "cairn_warden"`.
-- Boss = a 2-hex-wide occupant? **No:** keep it 1 hex (much simpler), with phases instead:
+- The boss fills 1 hex (much simpler than a multi-hex boss) and uses phases instead:
   - `data/enemies.json` row `cairn_warden`: hp 120, atk 6, `boss: true`, `phases: [{at_hp: 0.5, op: "spawn_minions", n: 2}, {at_hp: 0.25, op: "transform_ring", mod: "stone"}]`.
   - It is immune to being slid off the board (it **anchors** and the board slides around it; a new rule, tested).
 - Run progress bar (mockup "Run Progress"): nodes at 50/100/150/200; the boss icon at the end.
@@ -62,7 +62,7 @@ Enough content that 5 runs in a row feel different, added as **data rows only** 
 
 ## Do
 - Enemies +3: `archer` (attacks at distance 2 in a straight line), `wolf` (rides the board +1 extra step, i.e. "fast"), `shaman` (each turn applies 1 poison to adjacent allies' hexes → new poison modifier). Each needs at most one trait op; if a trait needs code, split it into its own issue.
-- Modifiers +3: `ice` (frozen: an occupant skips its next attack), `void` (purple swirl: a match teleports the hero's hex contents… **or** simpler: a match pulls all enemies 1 hex inward; pick one in review), `shrine` (enter: heal 5, then becomes floor).
+- Modifiers +3: `ice` (frozen: an occupant skips its next attack), `void` (purple swirl: a match pulls every enemy 1 hex toward the matched group), `shrine` (enter: heal 5, then becomes floor).
 - Items to 30 bases × rarities; affixes to 30 (at least 10 hooks).
 - Every new row gets an art row and a strings entry.
 
