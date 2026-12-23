@@ -1,12 +1,16 @@
-# GAME NAME — Design
+# Cairnhex — Design
 
-> **One line:** what the player does, and why it's fun.
+> **One line:** Shift a hex dungeon around your hero, bump enemies, chain tile combos, loot, die, keep one item, and go deeper.
 
 | Status | Size | Players | Stack | Based on |
 |---|---|---|---|---|
-| wip | evening / weekend | solo / hotseat / online | Vanilla JS + canvas | Game A, Game B |
+| wip | multi-month | solo | Godot 4.6, **GDScript** (no Mono), Web export (Compatibility renderer, single-threaded) | Relics of the Fallen (board-shift turns), Halls of Torment (stash and meta), Diablo 2 (affix loot), match-3 |
 
-**Kill if:** the test that tells you to stop, in one sentence.
+**Kill if:** the Stage 0 playtest (#movement decision issue) finds that neither movement model is fun to repeat for 5 minutes with no enemies or loot.
+
+**Platform:** web only (GitHub Pages and the DDGD hub). **Mobile first:** portrait 390×844 touch is the primary layout; desktop landscape is a second layout of the same scenes.
+
+**Visual target:** the *simple* stage mockups in [`.dev/reference/stages/`](../.dev/reference/stages/) (dark dungeon, bevelled hex tiles, gold-trimmed panels, glowing modifier rims). Placeholders are **code art** (drawn with `_draw()`, shaders, `StyleBoxFlat`), no image files until the Release art pass. `hifi_not_target_stash.jpg` is **not** the target.
 
 ---
 
@@ -14,72 +18,101 @@
 
 ```mermaid
 flowchart LR
-  A[Start] --> B[Player acts] --> C[Game reacts] --> D{Win or lose?}
-  D -- no --> B
-  D -- yes --> E[Score / restart]
+  A[Loadout from stash] --> B[Swipe / tap a direction]
+  B --> C[Board shifts, new hexes enter]
+  C --> D[Bumps, modifiers, matches, cascades]
+  D --> E[Enemies react, threat +1 per new hex]
+  E --> F{Hero dead?}
+  F -- no --> B
+  F -- yes --> G[Run summary, keep 1 item]
+  G --> A
 ```
 
-- **Hook:** the one rule that makes this different
-- **Fail state:** how you lose
-- **Win state:** how you win
+- **Hook:** you don't walk; you shift the dungeon. Each shift is a move, an attack (bump) and a puzzle (matches) at once.
+- **Fail state:** hero HP reaches 0.
+- **Win state (MVP):** reach the depth goal (boss at threat 200). Endless after that.
 
-## 2. Rules
+## 2. Rules (prototype defaults; every number lives in `data/tunables.json`)
 
-### Turn / frame
-- Bullet per rule. Short.
+### Turn
+1. Player chooses: **Shift** (one of 4 or 6 directions) or **Hold** (stand still and attack adjacent).
+2. Shift resolves through the active movement model (see below). Blocked → bump attack instead, board unchanged.
+3. New hexes generated at the trailing edge: threat **+1 each**.
+4. Modifiers trigger (`on_enter`, `on_collide`), then matches (3+ connected same modifier), then cascades, repeated until stable.
+5. Enemies act (adjacent attack, intent shown one turn ahead).
+6. Status ticks (poison, burn). Death check.
+
+### Movement models (both prototyped, one kept: decision issue in Stage 0)
+- **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
+- **B · `line_shift`:** hero moves one hex; only the line the hero moved along shifts; front hex drops off, new hex enters at the back (original GDD).
 
 ### Edge cases
-- What happens when two rules collide
+- A shift into an enemy or a `blocks` tile: no board change, bump damage both ways.
+- Two triggers on one hex: resolve in `data/tunables.json` → `resolve_order`.
+- Cascade guard: stop after `cascade_max` loops.
 
 ## 3. Content as data
 
-Everything the player meets is a row in `data/*.json`. Logic reads rows; it never hard-codes them.
+The sim reads rows; it never hard-codes them.
 
 | File | One row is | Key fields |
 |---|---|---|
-| `data/things.json` | one thing | `id`, `name`, ... |
+| `data/tunables.json` | one feel constant | see table below |
+| `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `art` |
+| `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
+| `data/enemies.json` | an enemy | `id`, `hp`, `atk`, `armor`, `min_threat`, `weight`, `art` |
+| `data/heroes.json` | a hero | `id`, `hp`, `atk`, `energy`, `passive`, `skills` |
+| `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
+| `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
+| `data/spawn.json` | a spawn table | `threat_min`, `weights{empty,enemy,modifier,treasure}` |
+| `data/threat.json` | a breakpoint | `at`, `effects[]` |
+| `art/art.json` | a code-art painter row | `id`, `painter`, `palette`, `params`, optional `file` override |
 
 ```json
-{ "id": "example", "name": "Example" }
+{ "id": "poison", "name": "Poison", "triggers": { "on_enter": true, "on_collide": true, "on_match": true },
+  "effect": { "op": "apply_status", "status": "poison", "stacks": 3, "max": 10 }, "art": "mod_poison" }
 ```
 
-### Tunables (`data/tunables.json`)
+### Tunables (`data/tunables.json`), starting values
 
-| Key | Meaning | Start value |
+| Key | Meaning | Start |
 |---|---|---|
-| `example_speed` | how fast things move | 1.0 |
+| `movement_model` | `slide_all` or `line_shift` | `slide_all` |
+| `directions` | 4 or 6 | 6 |
+| `hex_orientation` | `pointy` or `flat` | `pointy` |
+| `board_radius` | board size (radius 3 = 37 hexes) | 3 |
+| `shift_ms` | slide tween time | 140 |
+| `threat_per_hex` | threat per generated hex | 1 |
+| `threat_step` | breakpoint size | 50 |
+| `match_min` | cluster size for a match | 3 |
+| `cascade_max` | cascade loop guard | 8 |
+| `swipe_min_px` | swipe distance threshold | 24 |
 
 ## 4. Screens
 
 ```mermaid
 flowchart LR
-  T[Title] --> P[Play] --> R[Result] --> T
+  T[Title] --> L[Loadout / Stash] --> P[Run] --> D[Death: summary + keep 1] --> L
+  P --> S[Pause / Settings]
 ```
+
+Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board (about 420 px tall) → event strip (last log line, tap to expand) → action bar (Hold/Attack, skills) → bottom sheets (Inventory, Stash, Log). Desktop landscape: the same nodes re-anchored into left/right panels, as in the mockups.
 
 ## 5. MVP (first build)
 
-- [ ] Smallest playable thing
-- [ ] ...
+See the milestones in the Epic. MVP = Stage 0–5 prototype loop + title/tutorial + 1 hero + 6 enemies + 6–8 modifiers + ~30 items + 1 boss + save + hub `live` 1.0.
 
 ## 6. Roadmap
 
-One issue = one thing. Order is a suggestion.
-
-| # | Issue | Status |
-|---|---|---|
-| | MVP | Active |
+Milestones: `F · Foundation` → `S0 Movement` → `S1 Collision` → `S2 Modifiers` → `S3 Combos` → `S4 Loot` → `S5 Death & Stash` → `MVP` → `Release`. One issue = one thing; see the Epic for the ordered list.
 
 ## 7. Inspiration
 
-From the source notes (brain `projects/gamedev/`). Short quotes only.
-
-- **Note:** `note.md` — what it adds
-- **Prior art:** games that do something similar, and what to take or avoid
+- **Source notes:** `Cairnhex-original/.dev/*.zip` (devprompts, devquestions, stage mockups). Read as reference, **not spec**.
+- **Relics of the Fallen:** the turn is a small board puzzle; movement is the main verb. Take the feel; don't copy names, art or layouts.
+- **Halls of Torment:** shared stash; loot matters across runs. Take: keep-one-item, stash, optional timed mode (Release).
+- **Diablo 2:** prefix/suffix affixes, rarity colours.
 
 ## 8. Open questions
 
-- [ ] Question → who/what decides it (playtest, Dan, data)
-
----
-
-Decisions go in [`decisions.md`](decisions.md) (append-only).
+Tracked as `decision` issues so they show up in one filter. Don't answer them in code.
