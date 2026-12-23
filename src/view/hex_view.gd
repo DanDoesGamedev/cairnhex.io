@@ -1,19 +1,49 @@
-# One hex on screen. Draws itself once; sliding only moves the node.
+# One hex on screen, with whatever stands on it. Sliding only moves the node.
 class_name HexView
 extends Node2D
 
+var token: TokenView
 var _uid: int
 var _terrain: String
+var _cracks: int
 var _size: float
 var _pointy: bool
 
 
-func _init(uid: int, terrain: String, size: float, pointy: bool) -> void:
+func _init(uid: int, terrain: String, cracks: int, size: float, pointy: bool) -> void:
 	_uid = uid
-	_terrain = terrain
 	_size = size
 	_pointy = pointy
+	set_terrain(terrain, cracks)
+
+
+func set_terrain(terrain: String, cracks: int) -> void:
+	_terrain = terrain
+	_cracks = cracks
+	queue_redraw()
+
+
+func set_occupant(occupant: Dictionary) -> void:
+	if token:
+		token.queue_free()
+		token = null
+	if not occupant.is_empty():
+		token = TokenView.new(occupant, _size)
+		add_child(token)
+
+
+# Lets the old token fade while the hex is already free.
+func drop_token(fade: float) -> void:
+	var old := token
+	token = null
+	var t := old.create_tween().set_parallel()
+	t.tween_property(old, "modulate:a", 0.0, fade)
+	t.tween_property(old, "scale", Vector2(1.25, 1.25), fade)
+	t.chain().tween_callback(old.queue_free)
 
 
 func _draw() -> void:
-	HexPainter.draw_tile(self, _size, Data.art.rows[Data.tables.terrain[_terrain].art], _uid, _pointy)
+	var row: Dictionary = Data.art.rows[Data.tables.terrain[_terrain].art]
+	HexPainter.draw_tile(self, _size, row, _uid, _pointy)
+	if _cracks > 0:
+		HexPainter.draw_cracks(self, _size, row)

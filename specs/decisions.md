@@ -23,3 +23,13 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-23 | Radius 4 with pointy hexes is 40 px per hex at 390 px wide, under the 48 px touch target; swipes still work. Flat hexes are 66 px at radius 3 against 52 px for pointy | Measured in the phone viewport; input to #20 | |
 | 2026-12-23 | Feel values from Dan's playtest: `shift_ms` 200, `blocked_ms` 100, `blocked_nudge_px` 15, `camera_follow` 0 | Dan's choice after playing the live build | Starting values in #15 |
 | 2026-12-23 | The direction pad is toggled by a button that is always on screen, not from the menu | Playtest: the pad is useful but took too many taps to show or hide | |
+| 2026-12-23 | Movement (#20): `line_shift`, 6 directions, pointy hexes; flat, 4 directions and `slide_all` stay as dev options | Dan's playtest picks; Dan told Claude to add the `approved` label | 2026-12-21 prototype-both row |
+| 2026-12-23 | Moving onto an empty hex slides nothing. Killing an enemy or taking a pickup slides the line; bumping an enemy is an attack | Dan's rule. It answers #8 row 7 too: occupants ride their hex, so `enemies_ride_board` in #21 isn't needed | #22's "the board doesn't shift on a kill" |
+| 2026-12-23 | Threat rises by 1 per hex that slides in. Hexes added by board growth don't count | Dan's rule; counting an 18-hex ring would set off the next growth at once | |
+| 2026-12-23 | The board starts at radius 2 and grows at threat 12, 30 and 60, up to radius 5. At 390 px wide, radius 4 and 5 hexes are 41 and 33 px, under the 48 px touch target; swipes still work | Dan's "start 2, max 5"; the marks are first guesses | `board_radius` 3 |
+| 2026-12-23 | Mountains take two bumps to break into boulders; each bump uses a turn | Dan's choice: the hero could be boxed in | |
+| 2026-12-23 | When under 20% of hexes hold something, one enemy or pickup arrives at the rim each turn | Only kills and pickups bring new hexes in, so the board could otherwise empty and end the run with nothing to do | |
+| 2026-12-23 | Two pickups ship in Stage 1 (healing herbs, whetstone) as rows in `data/pickups.json` | Dan's rule needs something to pick up before loot arrives in Stage 4 | |
+| 2026-12-23 | Combat numbers stay as #21 lists them. Simulated runs (80 per bot) have a median end around threat 25 to 30 after about 200 turns | Measured, not yet played by people | |
+| 2026-12-23 | Only `hero_first` bumps are built (no `bump_order`), and the dev panel drops walk/push | Simplest rule first; walk/push does nothing in `line_shift` | #22, #20 options |
+| 2026-12-23 | Stage 1 is one stacked PR | Same as Stage 0, at Dan's request then | One issue per PR, for this stage |

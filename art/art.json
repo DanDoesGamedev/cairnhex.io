@@ -3,7 +3,7 @@
     "bg": "#0b0d0a", "stone": "#23262a", "stone_light": "#343a3f",
     "ui_panel": "#0d0f0eee", "ui_raised": "#1b1b17", "ui_gold": "#c9a25a", "ui_gold_dim": "#6d5a35",
     "ui_text": "#e2d8c0", "ui_muted": "#a2977f", "hp": "#b8372d", "hp_back": "#3a1512",
-    "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a"
+    "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a", "heal": "#8fc56a", "spark": "#f0a04a"
   },
   "fonts": {
     "header": "res://assets/fonts/Cinzel.ttf", "header_weight": 600,
@@ -29,6 +29,21 @@
     { "id": "hero_bladebound", "painter": "token",
       "palette": { "ring": "#7fe3ff", "glow": "#38b6e8", "cloak": "#24403c", "cloak_light": "#4d7a6d", "trim": "#c9a25a",
                    "face": "#080b0c", "eyes": "#c9f4ff", "blade": "#f2f6f8", "outline": "#04070a", "shadow": "#00000099" },
-      "params": { "shape": "hooded" } }
+      "params": { "shape": "hooded" } },
+    { "id": "enemy_skeleton", "painter": "token",
+      "palette": { "ring": "#e5483a", "glow": "#b8372d", "body": "#c9bfa4", "light": "#efe7d0", "blade": "#aab4b8", "eyes": "#ff6a4a", "outline": "#070504", "shadow": "#00000099" },
+      "params": { "shape": "skeleton" } },
+    { "id": "enemy_brute", "painter": "token",
+      "palette": { "ring": "#e5483a", "glow": "#b8372d", "body": "#6b4636", "light": "#93664c", "blade": "#8a7a62", "eyes": "#ffb03a", "outline": "#070504", "shadow": "#00000099" },
+      "params": { "shape": "brute" } },
+    { "id": "enemy_crawler", "painter": "token",
+      "palette": { "ring": "#e5483a", "glow": "#b8372d", "body": "#4a4f63", "light": "#7f88a3", "blade": "#8a7a62", "eyes": "#ffd24a", "outline": "#070504", "shadow": "#00000099" },
+      "params": { "shape": "crawler" } },
+    { "id": "pickup_herbs", "painter": "token",
+      "palette": { "ring": "#8fc56a", "glow": "#4f8a3a", "body": "#5f9a44", "light": "#a9d987", "blade": "#d8b878", "eyes": "#ffffff", "outline": "#050804", "shadow": "#00000099" },
+      "params": { "shape": "herbs" } },
+    { "id": "pickup_whetstone", "painter": "token",
+      "palette": { "ring": "#e0b862", "glow": "#a87f35", "body": "#59636b", "light": "#8d99a2", "blade": "#eef3f5", "eyes": "#a8743c", "outline": "#060605", "shadow": "#00000099" },
+      "params": { "shape": "whetstone" } }
   ]
 }

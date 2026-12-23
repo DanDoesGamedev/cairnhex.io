@@ -19,6 +19,17 @@ static func draw_tile(ci: CanvasItem, size: float, row: Dictionary, uid: int, po
 	_cache[key].draw(ci)
 
 
+static func draw_cracks(ci: CanvasItem, size: float, row: Dictionary) -> void:
+	var b := TriBatch.new()
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	for branch: PackedVector2Array in [
+			PackedVector2Array([Vector2(0.08, -0.62), Vector2(-0.06, -0.3), Vector2(0.12, -0.06), Vector2(-0.04, 0.24), Vector2(0.1, 0.56)]),
+			PackedVector2Array([Vector2(0.12, -0.06), Vector2(0.36, 0.06), Vector2(0.44, 0.3)]),
+			PackedVector2Array([Vector2(-0.06, -0.3), Vector2(-0.3, -0.12), Vector2(-0.36, 0.14)])]:
+		b.polyline(t * branch, maxf(size * 0.08, 2.2), Color(row.palette.edge))
+	b.draw(ci)
+
+
 static func _build(size: float, row: Dictionary, variant: int, pointy: bool) -> TriBatch:
 	var b := TriBatch.new()
 	var p: Dictionary = row.palette

@@ -1,4 +1,4 @@
-# Draws the hero token from its art.json row. Origin is the hex centre; the feet sit just below it.
+# Draws tokens from their art.json rows. Origin is the hex centre; the feet sit just below it.
 class_name TokenPainter
 extends RefCounted
 
@@ -39,3 +39,109 @@ static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	for x: float in [-0.045, 0.065]:
 		b.ellipse(t * Vector2(x, -0.5), Vector2(0.026, 0.02) * size, Color(p.eyes), Color(p.eyes), 6)
 	b.draw(ci)
+
+
+# Enemies and pickups: params.shape picks the figure, the palette row colours it.
+static func draw_figure(ci: CanvasItem, size: float, row: Dictionary) -> void:
+	var p: Dictionary = row.palette
+	var b := TriBatch.new()
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	match String(row.params.shape):
+		"skeleton": _skeleton(b, t, size, p)
+		"brute": _brute(b, t, size, p)
+		"crawler": _crawler(b, t, size, p)
+		"herbs": _herbs(b, t, size, p)
+		"whetstone": _whetstone(b, t, size, p)
+	b.draw(ci)
+
+
+# Thin and upright: skull, ribs, a raised blade.
+static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var bones: Array[PackedVector2Array] = [
+		PackedVector2Array([Vector2(0, -0.4), Vector2(0, 0.1)]), # spine
+		PackedVector2Array([Vector2(-0.17, -0.3), Vector2(0.17, -0.3)]),
+		PackedVector2Array([Vector2(-0.14, -0.17), Vector2(0.14, -0.17)]),
+		PackedVector2Array([Vector2(-0.1, -0.05), Vector2(0.1, -0.05)]),
+		PackedVector2Array([Vector2(-0.17, -0.3), Vector2(-0.31, -0.08), Vector2(-0.24, 0.12)]), # arms
+		PackedVector2Array([Vector2(0.17, -0.3), Vector2(0.32, -0.16), Vector2(0.38, -0.3)]),
+		PackedVector2Array([Vector2(0, 0.1), Vector2(-0.13, 0.24), Vector2(-0.14, 0.42)]), # legs
+		PackedVector2Array([Vector2(0, 0.1), Vector2(0.13, 0.24), Vector2(0.14, 0.42)])]
+	for bone in bones:
+		b.polyline(t * bone, size * 0.17, Color(p.outline))
+	b.line(t * Vector2(0.36, -0.2), t * Vector2(0.52, -0.82), size * 0.15, Color(p.outline))
+	b.ellipse(t * Vector2(0, -0.58), Vector2(0.24, 0.25) * size, Color(p.outline), Color(p.outline), 18)
+	b.line(t * Vector2(0.37, -0.24), t * Vector2(0.51, -0.79), size * 0.065, Color(p.blade))
+	for bone in bones:
+		b.polyline(t * bone, size * 0.075, Color(p.body))
+	b.ellipse(t * Vector2(0, -0.6), Vector2(0.18, 0.17) * size, Color(p.body), Color(p.light), 18)
+	b.poly(t * PackedVector2Array([Vector2(-0.09, -0.5), Vector2(0.09, -0.5), Vector2(0.07, -0.39), Vector2(-0.07, -0.39)]), Color(p.body))
+	for x: float in [-0.075, 0.075]:
+		b.ellipse(t * Vector2(x, -0.58), Vector2(0.05, 0.055) * size, Color(p.outline), Color(p.outline), 10)
+		b.ellipse(t * Vector2(x, -0.58), Vector2(0.02, 0.02) * size, Color(p.eyes), Color(p.eyes), 6)
+
+
+# Wide: horns, heavy shoulders, a club.
+static func _brute(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var body := t * PackedVector2Array([Vector2(-0.2, -0.46), Vector2(0.2, -0.46), Vector2(0.5, -0.3), Vector2(0.54, 0.02),
+		Vector2(0.36, 0.1), Vector2(0.3, 0.42), Vector2(0.06, 0.42), Vector2(0, 0.26), Vector2(-0.06, 0.42),
+		Vector2(-0.3, 0.42), Vector2(-0.36, 0.1), Vector2(-0.54, 0.02), Vector2(-0.5, -0.3)])
+	b.line(t * Vector2(-0.46, 0.06), t * Vector2(-0.68, -0.56), size * 0.3, Color(p.outline))
+	b.line(t * Vector2(-0.48, 0.02), t * Vector2(-0.67, -0.5), size * 0.17, Color(p.blade))
+	b.polyline(body, size * 0.12, Color(p.outline), true)
+	b.shape(body, Color(p.body))
+	b.poly(t * PackedVector2Array([Vector2(-0.2, -0.42), Vector2(0.02, -0.42), Vector2(-0.06, 0.02), Vector2(-0.44, -0.02), Vector2(-0.44, -0.28)]), Color(p.light))
+	b.line(t * Vector2(-0.34, 0.08), t * Vector2(0.34, 0.08), size * 0.09, Color(p.outline))
+	for side: float in [-1.0, 1.0]:
+		var horn := t * PackedVector2Array([Vector2(side * 0.12, -0.6), Vector2(side * 0.36, -0.86), Vector2(side * 0.2, -0.48)])
+		b.polyline(horn, size * 0.08, Color(p.outline), true)
+		b.poly(horn, Color(p.blade).lightened(0.3))
+	b.ellipse(t * Vector2(0, -0.5), Vector2(0.21, 0.2) * size, Color(p.outline), Color(p.outline), 16)
+	b.ellipse(t * Vector2(0, -0.5), Vector2(0.165, 0.155) * size, Color(p.body), Color(p.light), 16)
+	for x: float in [-0.065, 0.065]:
+		b.ellipse(t * Vector2(x, -0.51), Vector2(0.034, 0.024) * size, Color(p.eyes), Color(p.eyes), 6)
+
+
+# Low and wide: six bent legs under a shell.
+static func _crawler(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var legs: Array[PackedVector2Array] = []
+	for side: float in [-1.0, 1.0]:
+		for i in 3:
+			var x := 0.14 + i * 0.05
+			var out := [0.34, 0.54, 0.6][i] as float
+			legs.append(PackedVector2Array([Vector2(side * x, 0.12), Vector2(side * out, -0.16 + i * 0.08), Vector2(side * (out + 0.08), 0.42 - i * 0.05)]))
+	for leg in legs:
+		b.polyline(t * leg, size * 0.14, Color(p.outline))
+	for leg in legs:
+		b.polyline(t * leg, size * 0.06, Color(p.body))
+	b.ellipse(t * Vector2(0, 0.04), Vector2(0.38, 0.29) * size, Color(p.outline), Color(p.outline), 22)
+	b.ellipse(t * Vector2(0, 0.02), Vector2(0.32, 0.23) * size, Color(p.body), Color(p.light), 22)
+	b.line(t * Vector2(0, -0.2), t * Vector2(0, 0.12), size * 0.035, Color(p.outline))
+	for x: float in [-0.1, 0.1]:
+		b.ellipse(t * Vector2(x, 0.17), Vector2(0.045, 0.045) * size, Color(p.eyes), Color(p.eyes), 8)
+
+
+static func _herbs(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	for pass_no in 2:
+		for leaf: Vector3 in [Vector3(-0.34, -0.16, -0.9), Vector3(0.34, -0.16, 0.9), Vector3(-0.22, -0.44, -0.4), Vector3(0.22, -0.44, 0.4), Vector3(0, -0.6, 0)]:
+			var tip := Vector2(leaf.x, leaf.y)
+			var root := Vector2(0, 0.22)
+			var side := (tip - root).normalized().orthogonal() * 0.12
+			var mid := root.lerp(tip, 0.62)
+			var shape := t * PackedVector2Array([root, mid + side, tip, mid - side])
+			if pass_no == 0:
+				b.polyline(shape, size * 0.09, Color(p.outline), true)
+			else:
+				b.poly(shape, Color(p.body), Color(p.light))
+	b.line(t * Vector2(-0.14, 0.2), t * Vector2(0.14, 0.2), size * 0.16, Color(p.outline))
+	b.line(t * Vector2(-0.12, 0.2), t * Vector2(0.12, 0.2), size * 0.08, Color(p.blade))
+
+
+static func _whetstone(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var stone := t * PackedVector2Array([Vector2(-0.42, 0.02), Vector2(0.26, -0.14), Vector2(0.44, 0.0), Vector2(0.42, 0.18), Vector2(-0.26, 0.36), Vector2(-0.44, 0.22)])
+	b.polyline(stone, size * 0.1, Color(p.outline), true)
+	b.poly(stone, Color(p.body))
+	b.poly(t * PackedVector2Array([Vector2(-0.42, 0.02), Vector2(0.26, -0.14), Vector2(0.44, 0.0), Vector2(-0.26, 0.18)]), Color(p.light))
+	b.line(t * Vector2(-0.4, -0.08), t * Vector2(0.3, -0.72), size * 0.17, Color(p.outline)) # blade across it
+	b.line(t * Vector2(-0.2, -0.27), t * Vector2(0.28, -0.7), size * 0.08, Color(p.blade))
+	b.line(t * Vector2(-0.38, -0.1), t * Vector2(-0.2, -0.27), size * 0.09, Color(p.eyes))
+	b.line(t * Vector2(-0.3, -0.34), t * Vector2(-0.1, -0.18), size * 0.07, Color(p.eyes))

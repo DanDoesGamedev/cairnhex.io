@@ -1,9 +1,10 @@
 [
   { "id": "movement_model",  "label": "Movement",   "type": "toggle", "key": "movement_model",  "options": ["slide_all", "line_shift"], "new_board": true },
-  { "id": "input_sense",     "label": "Input",      "type": "toggle", "key": "input_sense",     "options": ["walk", "push"] },
+  { "id": "slide_on",        "label": "Slides on",  "type": "toggle", "key": "slide_on",        "options": ["occupied", "always"] },
   { "id": "directions",      "label": "Directions", "type": "toggle", "key": "directions",      "options": [6, 4] },
   { "id": "board_radius",    "label": "Radius",     "type": "toggle", "key": "board_radius",    "options": [2, 3, 4, 5], "new_board": true },
   { "id": "hex_orientation", "label": "Hexes",      "type": "toggle", "key": "hex_orientation", "options": ["pointy", "flat"], "new_board": true },
+  { "id": "preview",         "label": "Preview",    "type": "toggle", "key": "preview_enabled", "options": [true, false] },
   { "id": "same_board",      "label": "Restart this seed", "type": "action", "action": "same_board" },
   { "id": "new_board",       "label": "New seed",   "type": "action", "action": "new_board" },
   { "id": "reset_stats",     "label": "Reset stats", "type": "action", "action": "reset_stats" },

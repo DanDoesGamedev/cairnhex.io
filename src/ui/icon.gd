@@ -25,6 +25,10 @@ static func paint(b: TriBatch, icon: String, c: Vector2, s: float, tint: Color) 
 		"lock":
 			b.polyline(t * PackedVector2Array([Vector2(-0.2, 0), Vector2(-0.2, -0.26), Vector2(-0.1, -0.4), Vector2(0.1, -0.4), Vector2(0.2, -0.26), Vector2(0.2, 0)]), s * 0.09, tint)
 			b.poly(t * PackedVector2Array([Vector2(-0.32, -0.04), Vector2(0.32, -0.04), Vector2(0.32, 0.4), Vector2(-0.32, 0.4)]), tint)
+		"sword":
+			b.line(t * Vector2(-0.14, 0.14), t * Vector2(0.4, -0.4), s * 0.13, tint)
+			b.line(t * Vector2(-0.3, 0.0), t * Vector2(0.0, 0.3), s * 0.09, tint)
+			b.line(t * Vector2(-0.38, 0.38), t * Vector2(-0.16, 0.16), s * 0.11, tint)
 		"menu":
 			for y: float in [-0.28, 0.0, 0.28]:
 				b.line(t * Vector2(-0.38, y), t * Vector2(0.38, y), s * 0.09, tint)

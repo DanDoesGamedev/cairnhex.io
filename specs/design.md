@@ -19,7 +19,7 @@
 ```mermaid
 flowchart LR
   A[Loadout from stash] --> B[Swipe / tap a direction]
-  B --> C[Board shifts, new hexes enter]
+  B --> C[Step, or bump and shift the line]
   C --> D[Bumps, modifiers, matches, cascades]
   D --> E[Enemies react, threat +1 per new hex]
   E --> F{Hero dead?}
@@ -28,7 +28,7 @@ flowchart LR
   G --> A
 ```
 
-- **Hook:** you don't walk; you shift the dungeon. Each shift is a move, an attack (bump) and a puzzle (matches) at once.
+- **Hook:** you shift the dungeon by what you do in it. Empty ground is free to walk; killing or taking something slides the line and lets a new hex in.
 - **Fail state:** hero HP reaches 0.
 - **Win state (MVP):** reach the depth goal (boss at threat 200). Endless after that.
 
@@ -36,13 +36,19 @@ flowchart LR
 
 ### Turn
 1. Player chooses: **Shift** (one of 4 or 6 directions) or **Hold** (stand still and attack adjacent).
-2. Shift resolves through the active movement model (see below). Blocked → bump attack instead, board unchanged.
-3. New hexes generated at the edge the board slid away from: threat **+1 each** (radius 3: `slide_all` adds 7 per move, `line_shift` adds 1).
+2. What is on the next hex decides the turn:
+   - **Empty:** the hero steps onto it. Nothing slides.
+   - **Enemy:** bump attack. The hero hits; a survivor hits back. If it dies, the hero steps in and the line slides.
+   - **Pickup:** the hero takes the effect, steps in and the line slides.
+   - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
+   - **Board edge:** nothing happens and no turn is used.
+3. Each new hex that slides in adds **+1 threat**. The board gains a ring at the `grow_at` marks, up to radius 5; ring hexes add no threat.
 4. Modifiers trigger (`on_enter`, `on_collide`), then matches (3+ connected same modifier), then cascades, repeated until stable.
-5. Enemies act (adjacent attack, intent shown one turn ahead).
-6. Status ticks (poison, burn). Death check.
+5. Enemies beside the hero attack, except one that was bumped this turn. A red "!" marks who attacks next turn. They only move when their hex slides.
+6. If fewer than `min_filled` of the hexes hold something, one enemy or pickup arrives at the rim.
+7. Status ticks (poison, burn). Death check.
 
-### Movement models (both prototyped, one kept: decision issue in Stage 0)
+### Movement models (`line_shift` chosen in #20; `slide_all` stays as a dev option)
 - **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
 - **B · `line_shift`:** hero moves one hex; only the line the hero moved along shifts; front hex drops off, new hex enters at the back (original GDD).
 
@@ -53,7 +59,17 @@ flowchart LR
 |---|---|
 | `shift` | `dir`, `model` |
 | `move` | `uid`, `from`, `to` |
-| `spawn` | `uid`, `at`, `offset` (slide direction), `terrain` |
+| `step` | `dir`; a move onto empty ground, followed by `hero_move` |
+| `spawn` | `uid`, `at`, `offset` (slide direction), `terrain`, `occupant` |
+| `arrive` | `uid`, `at`, `occupant`: something wandered in at the rim |
+| `grow` | `radius`; always last, followed by a `spawn` per ring hex |
+| `bump`, `hold` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left) |
+| `wait` | Hold with nobody to hit |
+| `kill` | `uid`, `at`, `enemy` |
+| `pickup` | `uid`, `at`, `pickup`, `op`, `amount` |
+| `crack` | `uid`, `at`, `dir`, `terrain`, `cleared` |
+| `enemy_attack` | `uid`, `at`, `enemy`, `dealt` |
+| `hero_died` | `cause` (enemy id); always last |
 | `despawn` | `uid`, `at`, `offset` |
 | `hero_move` | `from`, `to` (`line_shift` only) |
 | `recentre` | `offset`; the events after it are a second slide |
@@ -61,7 +77,8 @@ flowchart LR
 | `blocked` | `at`, `dir`, `reason` (`terrain` or `edge`); always alone, and the board is unchanged |
 
 ### Edge cases
-- A shift into an enemy or a `blocks` tile: no board change, bump damage both ways.
+- `uid` is the hex's id. An occupant always moves with its hex, so it needs no id of its own.
+- Terrain with `blocks` and no `hits` can't be broken.
 - Two triggers on one hex: resolve in `data/tunables.json` → `resolve_order`.
 - Cascade guard: stop after `cascade_max` loops.
 
@@ -72,7 +89,8 @@ The sim reads rows; it never hard-codes them.
 | File | One row is | Key fields |
 |---|---|---|
 | `data/tunables.json` | one feel constant | see table below |
-| `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `art` |
+| `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `hits`, `becomes`, `art` |
+| `data/pickups.json` | something to walk onto | `id`, `name`, `min_threat`, `weight`, `effect{op,amount,stat}`, `art` |
 | `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
 | `data/enemies.json` | an enemy | `id`, `hp`, `atk`, `armor`, `min_threat`, `weight`, `art` |
 | `data/heroes.json` | a hero | `id`, `hp`, `atk`, `energy`, `passive`, `skills` |
@@ -80,7 +98,7 @@ The sim reads rows; it never hard-codes them.
 | `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
 | `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
 | `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
-| `data/spawn.json` | a spawn table | `threat_min`, `weights{empty,enemy,modifier,treasure}` |
+| `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `occupants{none,enemy,pickup}` |
 | `data/threat.json` | a breakpoint | `at`, `effects[]` |
 | `art/art.json` | a code-art painter row | `id`, `painter`, `palette`, `params`, optional `file` override |
 
@@ -93,10 +111,16 @@ The sim reads rows; it never hard-codes them.
 
 | Key | Meaning | Start |
 |---|---|---|
-| `movement_model` | `slide_all` or `line_shift` | `slide_all` |
+| `movement_model` | `slide_all` or `line_shift` | `line_shift` |
+| `slide_on` | `line_shift`: slide only for `occupied` hexes, or `always` | `occupied` |
 | `directions` | 4 or 6 | 6 |
 | `hex_orientation` | `pointy` or `flat` | `pointy` |
-| `board_radius` | board size (radius 3 = 37 hexes) | 3 |
+| `board_radius` | board size at the start of a run (radius 2 = 19 hexes) | 2 |
+| `grow_at` | threat at which each radius grows by one | 2: 12, 3: 30, 4: 60 |
+| `safe_spawn_radius` | enemies never appear this close to the hero | 1 |
+| `min_filled` | share of hexes that should hold something | 0.2 |
+| `hold_mult` | Hold damage as a multiple of attack | 1.0 |
+| `preview_enabled`, `preview_ms` | show the turn while a swipe is held this long | on, 180 |
 | `shift_ms` | slide tween time | 200 |
 | `threat_per_hex` | threat per generated hex | 1 |
 | `threat_step` | breakpoint size | 50 |
