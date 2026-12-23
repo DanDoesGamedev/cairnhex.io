@@ -1,0 +1,5 @@
+[
+  { "id": "walker",  "name": "Skeleton", "hp": 10, "atk": 2, "armor": 0, "min_threat": 0,  "weight": 6, "traits": [], "art": "enemy_skeleton" },
+  { "id": "crawler", "name": "Crawler",  "hp": 6,  "atk": 1, "armor": 0, "min_threat": 0,  "weight": 3, "traits": ["spreads_on:poison"], "art": "enemy_crawler" },
+  { "id": "brute",   "name": "Brute",    "hp": 18, "atk": 4, "armor": 1, "min_threat": 20, "weight": 2, "traits": [], "art": "enemy_brute" }
+]

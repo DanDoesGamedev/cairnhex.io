@@ -1,0 +1,4 @@
+[
+  { "id": "herbs",     "name": "Healing herbs", "min_threat": 0, "weight": 3, "effect": { "op": "heal", "amount": 6 }, "art": "pickup_herbs" },
+  { "id": "whetstone", "name": "Whetstone",     "min_threat": 0, "weight": 1, "effect": { "op": "stat", "stat": "atk", "amount": 1 }, "art": "pickup_whetstone" }
+]

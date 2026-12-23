@@ -8,17 +8,10 @@ func test_generate() -> String:
 	return "" if b.cells[Vector2i.ZERO].terrain == "floor" else "hero must start on open floor"
 
 
-func test_hold_does_nothing_yet() -> String:
-	var c := Fixture.ctx()
-	var b := Board.generate(3, c)
-	var before := b.snapshot()
-	return "" if Turn.resolve(b, {"type": "hold"}, c).is_empty() and b.snapshot() == before else "hold changed something"
-
-
 func test_snapshot_round_trip() -> String:
-	var c := Fixture.ctx()
+	var c := Fixture.ctx({"movement_model": "slide_all"})
 	var b := Fixture.open_board(c)
-	b.cells[Vector2i(1, 0)].occupant = {"kind": "enemy", "hp": 3}
+	Fixture.put_enemy(b, c, Vector2i(1, 0)).occupant.hp = 3
 	Turn.resolve(b, {"type": "shift", "dir": Hex.Dir.W}, c)
 	var copy := Board.from_snapshot(b.snapshot())
 	if copy.snapshot() != b.snapshot():

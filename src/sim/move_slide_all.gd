@@ -3,14 +3,19 @@ class_name MoveSlideAll
 extends RefCounted
 
 
-static func resolve(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
-	# "walk": the hero heads towards dir, so hexes slide the other way. "push": hexes slide along dir.
-	var slide := dir if ctx.tunables.input_sense == "push" else Hex.opposite(dir)
-	var incoming := Hex.neighbor(Vector2i.ZERO, Hex.opposite(slide)) # the hex that lands on the hero
-	if board.cells[incoming].blocks(ctx.data):
-		return [{"type": "blocked", "at": incoming, "dir": dir, "reason": "terrain"}]
+# "walk": the hero heads towards dir, so hexes slide the other way. "push": hexes slide along dir.
+static func _slide_dir(dir: int, ctx: Dictionary) -> int:
+	return dir if ctx.tunables.input_sense == "push" else Hex.opposite(dir)
+
+
+# The hex that lands on the hero.
+static func target(dir: int, ctx: Dictionary) -> Vector2i:
+	return Hex.neighbor(Vector2i.ZERO, Hex.opposite(_slide_dir(dir, ctx)))
+
+
+static func slide(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
 	var ev: Array[Dictionary] = [{"type": "shift", "dir": dir, "model": "slide_all"}]
-	ev.append_array(slide_board(board, Hex.DIRS[slide], ctx))
+	ev.append_array(slide_board(board, Hex.DIRS[_slide_dir(dir, ctx)], ctx))
 	return ev
 
 
@@ -28,8 +33,7 @@ static func slide_board(board: Board, offset: Vector2i, ctx: Dictionary) -> Arra
 			ev.append({"type": "despawn", "uid": c.uid, "at": h, "offset": offset})
 	for h in Hex.all_in_radius(board.radius):
 		if not next.has(h):
-			var c := HexGen.make_cell(board, ctx)
-			next[h] = c
-			ev.append({"type": "spawn", "uid": c.uid, "at": h, "offset": offset, "terrain": c.terrain})
+			next[h] = HexGen.make_cell(board, h, ctx)
+			ev.append(next[h].spawn_event(h, offset))
 	board.cells = next
 	return ev

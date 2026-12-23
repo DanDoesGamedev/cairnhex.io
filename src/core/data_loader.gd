@@ -4,8 +4,10 @@ extends RefCounted
 
 const REQUIRED := {
 	"terrain": ["id", "name", "blocks", "art"],
-	"spawn": ["threat_min", "weights"],
-	"heroes": ["id", "name", "hp", "art"],
+	"spawn": ["threat_min", "weights", "occupants"],
+	"heroes": ["id", "name", "hp", "atk", "armor", "art"],
+	"enemies": ["id", "name", "hp", "atk", "armor", "min_threat", "weight", "art"],
+	"pickups": ["id", "name", "min_threat", "weight", "effect", "art"],
 	"dev_actions": ["id", "label", "type"],
 }
 const ART_REQUIRED := ["id", "painter", "palette", "params"]
@@ -64,10 +66,16 @@ func _index(file: String, raw: Variant, required: Array) -> Variant:
 
 
 func _check_links() -> void:
-	for stem: String in ["terrain", "heroes"]:
+	for stem: String in ["terrain", "heroes", "enemies", "pickups"]:
 		for row: Dictionary in tables[stem].values():
 			if not art.rows.has(row.art):
 				errors.append("%s.json (%s): art \"%s\" is not in art.json" % [stem, row.id, row.art])
+	for row: Dictionary in tables.terrain.values():
+		if row.has("hits") and not tables.terrain.has(row.get("becomes")):
+			errors.append("terrain.json (%s): \"becomes\" must name a terrain" % row.id)
+	for row: Dictionary in tables.pickups.values():
+		if not row.effect.get("op") in Turn.PICKUP_OPS:
+			errors.append("pickups.json (%s): effect op must be one of %s" % [row.id, ", ".join(Turn.PICKUP_OPS)])
 	for i: int in tables.spawn.size():
 		for id: String in tables.spawn[i].weights:
 			if not tables.terrain.has(id):

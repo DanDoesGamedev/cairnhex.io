@@ -3,5 +3,5 @@
   { "id": "forest",   "name": "Forest",   "blocks": false, "art": "terrain_forest" },
   { "id": "rock",     "name": "Boulders", "blocks": false, "art": "terrain_rock" },
   { "id": "water",    "name": "Pool",     "blocks": false, "art": "terrain_water" },
-  { "id": "mountain", "name": "Mountain", "blocks": true,  "art": "terrain_mountain" }
+  { "id": "mountain", "name": "Mountain", "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain" }
 ]

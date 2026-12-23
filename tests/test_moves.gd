@@ -4,7 +4,7 @@ extends RefCounted
 func test_slide_all() -> String:
 	for sense: String in ["walk", "push"]:
 		for dir in 6:
-			var c := Fixture.ctx({"input_sense": sense})
+			var c := Fixture.ctx({"movement_model": "slide_all", "input_sense": sense})
 			var b := Fixture.open_board(c)
 			var source := Hex.neighbor(Vector2i.ZERO, dir if sense == "walk" else Hex.opposite(dir))
 			var expected := b.cells[source].uid
@@ -20,7 +20,8 @@ func test_slide_all() -> String:
 
 
 func test_slide_all_blocked() -> String:
-	var c := Fixture.ctx()
+	var c := Fixture.ctx({"movement_model": "slide_all"})
+	c.data.terrain.mountain.erase("hits")
 	var b := Fixture.open_board(c)
 	b.cells[Hex.DIRS[Hex.Dir.NE]].terrain = "mountain"
 	var before := b.snapshot()
@@ -32,7 +33,7 @@ func test_slide_all_blocked() -> String:
 
 func test_line_shift() -> String:
 	for dir in 6:
-		var c := Fixture.ctx({"movement_model": "line_shift"})
+		var c := Fixture.ctx({"movement_model": "line_shift", "slide_on": "always"})
 		var b := Fixture.open_board(c)
 		b.hero_at = Vector2i(0, 1)
 		var line := Hex.line(b.hero_at, dir, 3)
@@ -52,6 +53,7 @@ func test_line_shift() -> String:
 
 func test_line_shift_blocked() -> String:
 	var c := Fixture.ctx({"movement_model": "line_shift"})
+	c.data.terrain.mountain.erase("hits")
 	var b := Fixture.open_board(c)
 	b.hero_at = Vector2i(3, 0)
 	b.cells[Vector2i(2, 0)].terrain = "mountain"
@@ -64,9 +66,9 @@ func test_line_shift_blocked() -> String:
 
 
 func test_recentre() -> String:
-	var c := Fixture.ctx({"movement_model": "line_shift", "recentre_every": 2, "threat_per_hex": 0})
+	var c := Fixture.ctx({"movement_model": "line_shift", "slide_on": "always", "recentre_every": 2, "threat_per_hex": 0})
 	var b := Fixture.open_board(c)
-	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}}]
+	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "occupants": {"none": 1}}]
 	Turn.resolve(b, {"type": "shift", "dir": Hex.Dir.E}, c)
 	var under := b.cells[b.hero_at].uid
 	var ev := Turn.resolve(b, {"type": "shift", "dir": Hex.Dir.E}, c)
