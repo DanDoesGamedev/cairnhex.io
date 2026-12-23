@@ -1,0 +1,79 @@
+# Everything a stat can tell you about a unit. The hero and enemies are the same kind of dictionary:
+# {kind, id, level, hp, armour, regen, conditions, bonus}, with base values in their data row.
+class_name Stats
+extends RefCounted
+
+
+# Each extra level adds a health point (through the health formula), a Strength and a Perception.
+static func new_unit(kind: String, row: Dictionary, extra := 0) -> Dictionary:
+	var level := int(row.level) + extra
+	return {
+		"kind": kind, "id": row.id, "level": level, "hp": hp_for(int(row.stats.vitality), level, kind == "hero" or row.get("boss", false)), "armour": int(row.stats.get("armour", 0)),
+		"regen": 0, # tenths of a health point saved up
+		"conditions": [], # {id, turns, fresh}
+		"bonus": {"strength": extra, "perception": extra} if extra > 0 else {}, # stat -> amount gained during the run
+	}
+
+
+static func row(unit: Dictionary, data: Dictionary) -> Dictionary:
+	return data["heroes" if unit.kind == "hero" else "enemies"][unit.id]
+
+
+static func value(unit: Dictionary, stat: String, data: Dictionary) -> int:
+	if stat == "armour":
+		return unit.armour
+	var normal: float = data.stats[stat].get("normal", 0)
+	var total := int(row(unit, data).stats.get(stat, normal)) + int(unit.bonus.get(stat, 0)) + from_conditions(unit, stat, data)
+	return maxi(1 if stat in ["strength", "speed"] else 0, total)
+
+
+static func from_conditions(unit: Dictionary, key: String, data: Dictionary) -> int:
+	var total := 0
+	for c: Dictionary in unit.conditions:
+		total += int(data.conditions[c.id].stats.get(key, 0))
+	return total
+
+
+static func hp_for(vitality: int, level: int, big: bool) -> int:
+	return 10 + vitality * level if big else vitality + level
+
+
+static func max_hp(unit: Dictionary, data: Dictionary) -> int:
+	return hp_for(value(unit, "vitality", data), unit.level, unit.kind == "hero" or row(unit, data).get("boss", false))
+
+
+# The weapon row for "melee" or "ranged"; empty for bare hands or no bow.
+static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictionary:
+	return data.weapons.get(row(unit, data).get(kind, ""), {})
+
+
+# Damage before the target's block. 0 for ranged without a weapon.
+static func power(unit: Dictionary, kind: String, data: Dictionary) -> int:
+	var w := weapon(unit, kind, data)
+	if kind == "ranged" and w.is_empty():
+		return 0
+	return value(unit, "strength" if kind == "melee" else "perception", data) + int(w.get("damage", 0)) + from_conditions(unit, kind, data)
+
+
+# The trait's number (1 for plain ones), or 0 without it.
+static func trait_value(unit: Dictionary, id: String, data: Dictionary) -> int:
+	return int(row(unit, data).traits.get(id, 0))
+
+
+static func add_condition(unit: Dictionary, id: String, data: Dictionary) -> void:
+	unit.conditions = unit.conditions.filter(func(c: Dictionary) -> bool: return c.id != id)
+	unit.conditions.append({"id": id, "turns": int(data.conditions[id].turns), "fresh": true})
+
+
+# End of a turn: regen, then conditions run down. Returns the health gained.
+static func tick(unit: Dictionary, data: Dictionary) -> int:
+	unit.regen += value(unit, "regen", data)
+	var gained := mini(unit.regen / 10, max_hp(unit, data) - unit.hp)
+	unit.regen %= 10
+	unit.hp += gained
+	for c: Dictionary in unit.conditions:
+		if not c.fresh:
+			c.turns -= 1
+		c.fresh = false
+	unit.conditions = unit.conditions.filter(func(c: Dictionary) -> bool: return c.turns > 0)
+	return gained

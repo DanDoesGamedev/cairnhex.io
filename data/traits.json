@@ -1,0 +1,5 @@
+[
+  { "id": "aggressive", "name": "Aggressive", "icon": "claw", "text": "Attacks when you are next to it, or in its line of fire if it is ranged.", "detail": "If it is faster than you it strikes before your move. If not, it strikes after, so moving away makes it miss." },
+  { "id": "ranged",     "name": "Ranged {x}", "icon": "bolt", "text": "Fires up to {x} hexes, hitting the first thing in the way.", "detail": "Unless it is also Aggressive it doesn't aim: it fires the way it faces every turn. Enemies, items and mountains all stop a shot." },
+  { "id": "pacifist",   "name": "Pacifist",   "icon": "leaf", "text": "Never attacks, even when hit.", "detail": "It won't hit back when you bump it." }
+]

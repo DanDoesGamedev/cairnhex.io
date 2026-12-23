@@ -1,0 +1,8 @@
+[
+  { "id": "longsword",   "name": "Longsword",    "kind": "melee",  "damage": 2 },
+  { "id": "rusty_blade", "name": "Rusty blade",  "kind": "melee",  "damage": 1 },
+  { "id": "club",        "name": "Club",         "kind": "melee",  "damage": 1 },
+  { "id": "fangs",       "name": "Sticky fangs", "kind": "melee",  "damage": 0, "inflicts": "webbed" },
+  { "id": "spit",        "name": "Acid spit",    "kind": "ranged", "damage": 1 },
+  { "id": "bone_bow",    "name": "Bone bow",     "kind": "ranged", "damage": 1 }
+]

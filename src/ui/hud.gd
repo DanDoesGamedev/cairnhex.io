@@ -6,10 +6,13 @@ signal dir_pressed(dir: int)
 signal cardinal_pressed(cardinal: Vector2i)
 signal new_board_pressed
 signal dir_hovered(dir: int)
+signal selection_changed(uid: int) # a hex, or InfoPanel.HERO or NOTHING
 
 const LOG_LINES := 30
 
 var layout: Layout
+var tips := Tips.new()
+var ring := HoldRing.new()
 var _s: Dictionary = Data.tables.strings
 var _p: Dictionary = Data.art.palette
 
@@ -17,7 +20,11 @@ var _top := Panel.new()
 var _badge := Control.new()
 var _name := Label.new()
 var _hp: StatBar
-var _attack := Label.new()
+var _state := HBoxContainer.new() # damage, armour and conditions
+var _round := Control.new() # one block per turn of the round
+var _turns := 0 # taken this round
+var _info := InfoPanel.new()
+var _detail := DetailSheet.new()
 var _threat_panel := Panel.new()
 var _threat_title := Label.new()
 var _threat := Label.new()
@@ -40,6 +47,7 @@ var _recent: Label # the last lines, on wide screens
 var _lines: PackedStringArray = [] # newest first
 var _now := "" # what the last turn did
 var _killer := ""
+var _board: Board
 var _pad_toggle := Button.new()
 
 
@@ -49,12 +57,13 @@ func setup(l: Layout) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hero: Dictionary = Data.tables.heroes.bladebound
 	_hp = StatBar.new("heart", Color(_p.hp), Color(_p.hp_back))
-	_hp.set_values(int(hero.hp), int(hero.hp))
 	_name.text = hero.name
 	_name.theme_type_variation = "Header"
 	_name.clip_text = true
 	_badge.draw.connect(_draw_badge.bind(Data.art.rows[hero.art]))
-	_threat_title.text = _s.threat
+	_state.add_theme_constant_override("separation", 6)
+	_round.draw.connect(_draw_round)
+	Tips.put(_badge, {"icon": "heart", "title": hero.name, "text": _s.info.level.format({"level": int(hero.level)}), "detail": hero.text})
 	_threat_title.theme_type_variation = "Muted"
 	_threat.theme_type_variation = "Number"
 	for label: Label in [_threat_title, _threat]:
@@ -86,11 +95,13 @@ func setup(l: Layout) -> void:
 	_recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_recent.clip_text = true # or its first, zero-width layout stretches the card
 	_recent.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _attack, _threat_title, _threat, _hint]:
+	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _state, _threat_title, _threat, _round, _hint]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE # swipes may start anywhere but on a button
 		add_child(n)
-	for n: Control in [_log_button, _pad, _menu_button, _pad_toggle]:
+	for n: Control in [_log_button, _pad, _menu_button, _pad_toggle, _info]:
 		add_child(n)
+	_info.details_pressed.connect(func(info: Dictionary) -> void: _detail.open_info(info, layout))
+	_info.closed.connect(select.bind(InfoPanel.NOTHING))
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b: Button in [_log_button, _menu_button, _pad_toggle]:
 		b.focus_mode = Control.FOCUS_NONE # arrow keys belong to the board
@@ -109,12 +120,21 @@ func on_board(board: Board) -> void:
 	_lines.clear()
 	_now = ""
 	_death.hide()
+	_info.update(board)
+	selection_changed.emit(_info.selected())
 	_show_board(board)
 	_show_hint()
 
 
+func select(uid: int) -> void:
+	_info.select(uid)
+	selection_changed.emit(uid)
+
+
 func on_turn(events: Array[Dictionary], board: Board) -> void:
 	_show_board(board)
+	_info.update(board)
+	selection_changed.emit(_info.selected())
 	for e in events:
 		if e.type == "hero_died":
 			_killer = e.cause
@@ -151,10 +171,31 @@ func _open(sheet: Sheet) -> void:
 
 
 func _show_board(board: Board) -> void:
+	_board = board
 	_threat.text = str(board.threat)
-	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else "%s  ·  %s" % [_s.turn.format({"turn": board.turn}), _s.threat]
-	_hp.set_values(board.hero.hp, board.hero.max_hp)
-	_attack.text = "%s %d" % [_s.attack, board.hero.atk]
+	var of := int(Data.tunables.round_turns)
+	_turns = board.turn % of
+	var words := {"round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat, "marks": ", ".join(Data.tunables.grow_at.values().map(func(v: float) -> String: return str(int(v))))}
+	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else String(_s.round).format(words)
+	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": _s.info.threat_detail.format(words)})
+	Tips.put(_round, {"icon": "round", "title": _s.info.round.format(words), "text": _s.info.round_text.format(words), "detail": _s.info.round_detail.format(words)})
+	_round.queue_redraw()
+	var health := Describe.health(board.hero, Data.tables)
+	_hp.set_values(board.hero.hp, Stats.max_hp(board.hero, Data.tables))
+	Tips.put(_hp, health)
+	for old in _state.get_children():
+		old.free()
+	var shown: Array[Dictionary] = [Describe.damage(board.hero, "melee", Data.tables)]
+	for tip: Dictionary in Describe.unit(board.hero, Data.tables).tags:
+		if tip.icon == "plate":
+			shown.append(tip)
+	for tip in Describe.conditions(board.hero, Data.tables):
+		tip.value = ""
+		shown.append(tip)
+	for tip in shown:
+		var chip := Chip.new(tip)
+		chip.custom_minimum_size.x = 18
+		_state.add_child(chip)
 
 
 func _show_hint() -> void:
@@ -187,7 +228,8 @@ func _place() -> void:
 		_put(_menu_button, w - 48 - 8, top + 8, 48, 48)
 		_put(_threat_title, w - 122, top + 7, 60, 18)
 		_put(_threat, w - 122, top + 24, 60, 32)
-		_put(_attack, x, top + 7, w - 126 - x, 24)
+		_put(_state, x, top + 5, w - 126 - x, 26)
+		_put(_round, 0, top + l.top_bar - 14, w, 14)
 		_put(_hp, x, top + 34, w - 130 - x, 18)
 		var bar := h - layout.action_height()
 		_put(_hint_panel, -1, bar - l.event_strip, w + 2, l.event_strip + 1)
@@ -206,12 +248,13 @@ func _place() -> void:
 		_put(_badge, x + 10, y + 12, 56, 84 if roomy else 56)
 		_put(_name, x + 76, y + 10, side - 86, 26)
 		_put(_hp, x + 76, y + 44, side - 88, 20)
-		_put(_attack, x + 76, y + 70, side - 88, 24)
+		_put(_state, x + 76, y + 69, side - 88, 26)
 		y += 108 + m
-		_put(_threat_panel, x, y, side, 64)
+		_put(_threat_panel, x, y, side, 74)
 		_put(_threat_title, x + 10, y + 20, side - 80, 24)
 		_put(_threat, x + side - 70, y + 14, 60, 36)
-		y += 64 + m
+		_put(_round, x + 8, y + 54, side - 16, 14)
+		y += 74 + m
 		_put(_progress, x, y, side, 0)
 		_put(_relics, x, y + _progress.size.y + m, side, 0)
 		_put(_hint_panel, x, h - 72 - m, side, 72)
@@ -231,7 +274,11 @@ func _place() -> void:
 		var icon: Control = b.get_child(0)
 		icon.position = (b.size - icon.size) / 2.0
 	_badge.queue_redraw()
-	for sheet: Sheet in [_menu, _log, _death]:
+	if _board:
+		_show_board(_board) # the round title depends on the layout
+	_info.place(layout.info_area(), layout.docks_info())
+	selection_changed.emit(_info.selected())
+	for sheet: Sheet in [_menu, _log, _death, _detail]:
 		sheet.place(layout)
 
 
@@ -257,10 +304,20 @@ func _card(title: String, body: Control, note: String) -> PanelContainer:
 	return card
 
 
+func _draw_round() -> void:
+	var b := TriBatch.new()
+	var of := int(Data.tunables.round_turns)
+	var step := _round.size.x / of
+	for i in of:
+		b.line(Vector2(step * i + 2, _round.size.y - 4), Vector2(step * (i + 1) - 2, _round.size.y - 4), 4, Color(_p.threat if i < _turns else _p.hp_back))
+	b.draw(_round)
+
+
 # Five stops, the first two reached.
 func _progress_track() -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, 20)
+	Tips.put(c, {"icon": "round", "title": _s.info.progress, "text": _s.info.progress_text, "detail": ""})
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
 		var b := TriBatch.new()
@@ -284,6 +341,7 @@ func _relic_slots() -> Control:
 		slot.disabled = true
 		slot.custom_minimum_size = Vector2(56, 60)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		Tips.put(slot, {"icon": "lock", "title": _s.info.relic, "text": _s.info.relic_text, "detail": ""})
 		row.add_child(slot)
 	return row
 
@@ -323,5 +381,8 @@ func _build_sheets() -> void:
 	_death_cause = _death.add_label()
 	_death_stats = _death.add_label(true)
 	_death.add_button(_s.new_run, new_board_pressed.emit)
-	for sheet: Sheet in [_menu, _log, _death]:
+	for sheet: Sheet in [_menu, _log, _death, _detail]:
 		add_child(sheet)
+	tips.opened.connect(func(tip: Dictionary) -> void: _detail.open_tip(tip, layout))
+	add_child(tips)
+	add_child(ring)

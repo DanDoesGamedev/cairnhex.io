@@ -1,3 +1,5 @@
 [
-  { "id": "bladebound", "name": "Bladebound", "hp": 20, "atk": 4, "armor": 0, "energy": 3, "art": "hero_bladebound" }
+  { "id": "bladebound", "name": "Bladebound", "level": 1, "melee": "longsword", "art": "hero_bladebound",
+    "stats": { "strength": 2, "perception": 1, "arcana": 1, "vitality": 10, "speed": 5 }, "traits": {},
+    "text": "A warrior of the old line, sword first." }
 ]

@@ -1,7 +1,7 @@
 [
-  { "id": "floor",    "name": "Clearing", "enemy_mult": 0.8, "blocks": false, "art": "terrain_floor" },
-  { "id": "forest",   "name": "Forest",   "enemy_mult": 1.2, "blocks": false, "art": "terrain_forest" },
-  { "id": "rock",     "name": "Boulders", "enemy_mult": 1.2, "blocks": false, "art": "terrain_rock" },
-  { "id": "water",    "name": "Pool",     "enemy_mult": 1.0, "blocks": false, "art": "terrain_water" },
-  { "id": "mountain", "name": "Mountain", "enemy_mult": 0, "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain" }
+  {"id": "floor", "name": "Clearing", "enemy_mult": 0.8, "blocks": false, "art": "terrain_floor", "text": "Open ground."},
+  {"id": "forest", "name": "Forest", "enemy_mult": 1.2, "blocks": false, "art": "terrain_forest", "text": "Crawlers and glowgrubs like it here."},
+  {"id": "rock", "name": "Boulders", "enemy_mult": 1.2, "blocks": false, "art": "terrain_rock", "text": "The dead gather among the stones."},
+  {"id": "water", "name": "Pool", "enemy_mult": 1.0, "blocks": false, "art": "terrain_water", "text": "Spitters breed in it."},
+  {"id": "mountain", "name": "Mountain", "enemy_mult": 0, "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain", "text": "Blocks the way and stops shots. Bump it twice to break it down."}
 ]

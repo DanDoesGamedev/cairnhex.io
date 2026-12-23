@@ -3,7 +3,7 @@ extends RefCounted
 
 func test_generate() -> String:
 	var b := Board.generate(3, Fixture.ctx())
-	if b.cells.size() != 37 or b.threat != 0:
+	if b.cells.size() != 37 or b.threat != 1:
 		return "%d cells, threat %d" % [b.cells.size(), b.threat]
 	return "" if b.cells[Vector2i.ZERO].terrain == "floor" else "hero must start on open floor"
 

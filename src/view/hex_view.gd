@@ -3,6 +3,11 @@ class_name HexView
 extends Node2D
 
 var token: TokenView
+var selected := false:
+	set(v):
+		if v != selected:
+			selected = v
+			queue_redraw()
 var _uid: int
 var _terrain: String
 var _cracks: int
@@ -47,3 +52,7 @@ func _draw() -> void:
 	HexPainter.draw_tile(self, _size, row, _uid, _pointy)
 	if _cracks > 0:
 		HexPainter.draw_cracks(self, _size, row)
+	if selected:
+		var b := TriBatch.new()
+		b.polyline(Hex.corners(_size * 0.88, _pointy), 2.5, Color(Data.art.palette.select), true)
+		b.draw(self)

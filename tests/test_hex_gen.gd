@@ -2,7 +2,7 @@ extends RefCounted
 
 
 func test_weights_respected() -> String:
-	var c := Fixture.ctx({"threat_per_hex": 0})
+	var c := Fixture.ctx()
 	for row: Dictionary in c.data.spawn:
 		var b := Board.new()
 		b.threat = int(row.threat_min)
@@ -19,13 +19,3 @@ func test_weights_respected() -> String:
 			if absf(share - want) > 0.05:
 				return "threat %d: %s is %.2f, want %.2f" % [row.threat_min, id, share, want]
 	return ""
-
-
-func test_threat_per_hex() -> String:
-	var c := Fixture.ctx({"movement_model": "slide_all"})
-	var b := Fixture.open_board(c)
-	var ev := Turn.resolve(b, Hex.Dir.E, c)
-	# The leading edge of a radius-3 board has 7 hexes on it across two sides.
-	if b.threat != Fixture.count(ev, "spawn") or Fixture.count(ev, "threat") != 1:
-		return "threat %d after %d spawns" % [b.threat, Fixture.count(ev, "spawn")]
-	return "" if ev.has({"type": "threat", "delta": b.threat, "total": b.threat}) else "bad threat event"

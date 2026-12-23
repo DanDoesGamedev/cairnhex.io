@@ -1,0 +1,4 @@
+[
+  { "id": "webbed",  "name": "Webbed",  "good": false, "icon": "web",  "turns": 3,  "text": "25% less likely to hit.", "stats": { "accuracy": -25 } },
+  { "id": "mending", "name": "Mending", "good": true,  "icon": "plus", "turns": 10, "text": "Heals 4 health over a round.", "stats": { "regen": 4 } }
+]

@@ -6,14 +6,12 @@ const VARIANTS := 8 # different doodle layouts per terrain; picked by cell uid, 
 const FACE := 0.86
 
 static var _cache := {}
-static var _cache_key := []
 
 
 static func draw_tile(ci: CanvasItem, size: float, row: Dictionary, uid: int, pointy: bool) -> void:
-	if _cache_key != [size, pointy]:
+	if _cache.size() > 200: # sizes left over from old layouts
 		_cache.clear()
-		_cache_key = [size, pointy]
-	var key: Array = [row.id, uid % VARIANTS]
+	var key: Array = [row.id, uid % VARIANTS, size, pointy]
 	if not _cache.has(key):
 		_cache[key] = _build(size, row, uid % VARIANTS, pointy)
 	_cache[key].draw(ci)

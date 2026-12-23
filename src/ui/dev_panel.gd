@@ -66,8 +66,8 @@ func log_turn(events: Array[Dictionary]) -> void:
 			parts.append("blocked %s (%s)" % [Hex.Dir.find_key(e.dir), e.reason])
 		elif e.type == "bump":
 			parts.append("bump -%d/-%d" % [e.dealt, e.taken])
-		elif e.type == "threat":
-			parts.append("threat +%d" % e.delta)
+		elif e.type == "round":
+			parts.append("round %d, threat %d" % [e.round, e.threat])
 		else:
 			parts.append(e.type)
 	for type: String in counts:
@@ -97,7 +97,7 @@ func _place() -> void:
 	elif portrait:
 		_tab.position = Vector2(w - 64 - m, layout.size.y - layout.action_height() - Data.tunables.layout.event_strip - 52)
 	else:
-		_tab.position = Vector2(layout.side_width() + layout.inset_left + m, layout.size.y - 44 - m)
+		_tab.position = Vector2(layout.side_width() + layout.inset_left + m, layout.info_area().position.y - 44 - m if layout.docks_info() else layout.size.y - 44 - m)
 
 
 func _row(row: Dictionary) -> Control:

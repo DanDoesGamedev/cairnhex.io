@@ -3,12 +3,16 @@ class_name DataLoader
 extends RefCounted
 
 const REQUIRED := {
-	"terrain": ["id", "name", "blocks", "enemy_mult", "art"],
+	"terrain": ["id", "name", "text", "blocks", "enemy_mult", "art"],
 	"spawn": ["threat_min", "weights", "enemy_chance", "enemy_share", "pickup_chance"],
-	"heroes": ["id", "name", "hp", "atk", "armor", "art"],
-	"enemies": ["id", "name", "attack", "hp", "atk", "armor", "min_threat", "weight", "terrain", "art"],
+	"heroes": ["id", "name", "text", "level", "stats", "traits", "art"],
+	"enemies": ["id", "name", "text", "level", "stats", "traits", "min_threat", "weight", "terrain", "art"],
+	"stats": ["id", "name", "base", "icon", "text", "detail"],
+	"traits": ["id", "name", "icon", "text", "detail"],
+	"weapons": ["id", "name", "kind", "damage"],
+	"conditions": ["id", "name", "good", "icon", "turns", "text", "stats"],
 	"difficulties": ["id", "name", "enemy_mult"],
-	"pickups": ["id", "name", "hp", "min_threat", "weight", "effect", "art"],
+	"pickups": ["id", "name", "text", "hp", "min_threat", "weight", "effect", "art"],
 	"dev_actions": ["id", "label", "type"],
 }
 const ART_REQUIRED := ["id", "painter", "palette", "params"]
@@ -71,13 +75,36 @@ func _check_links() -> void:
 		for row: Dictionary in tables[stem].values():
 			if not art.rows.has(row.art):
 				errors.append("%s.json (%s): art \"%s\" is not in art.json" % [stem, row.id, row.art])
+	for stem: String in ["heroes", "enemies"]:
+		for row: Dictionary in tables[stem].values():
+			_check_unit(stem, row)
+	for row: Dictionary in tables.weapons.values():
+		if row.has("inflicts") and not tables.conditions.has(row.inflicts):
+			errors.append("weapons.json (%s): condition \"%s\" is not in conditions.json" % [row.id, row.inflicts])
 	for row: Dictionary in tables.terrain.values():
 		if row.has("hits") and not tables.terrain.has(row.get("becomes")):
 			errors.append("terrain.json (%s): \"becomes\" must name a terrain" % row.id)
 	for row: Dictionary in tables.pickups.values():
 		if not row.effect.get("op") in Turn.PICKUP_OPS:
 			errors.append("pickups.json (%s): effect op must be one of %s" % [row.id, ", ".join(Turn.PICKUP_OPS)])
+		if row.effect.has("condition") and not tables.conditions.has(row.effect.condition):
+			errors.append("pickups.json (%s): condition \"%s\" is not in conditions.json" % [row.id, row.effect.condition])
 	for i: int in tables.spawn.size():
 		for id: String in tables.spawn[i].weights:
 			if not tables.terrain.has(id):
 				errors.append("spawn.json row %d: terrain \"%s\" is not in terrain.json" % [i, id])
+
+
+func _check_unit(stem: String, row: Dictionary) -> void:
+	for id: String in row.stats:
+		if not tables.stats.has(id):
+			errors.append("%s.json (%s): stat \"%s\" is not in stats.json" % [stem, row.id, id])
+	for id: String in tables.stats:
+		if tables.stats[id].base and not row.stats.has(id):
+			errors.append("%s.json (%s): missing stat \"%s\"" % [stem, row.id, id])
+	for id: String in row.traits:
+		if not tables.traits.has(id):
+			errors.append("%s.json (%s): trait \"%s\" is not in traits.json" % [stem, row.id, id])
+	for kind: String in ["melee", "ranged"]:
+		if row.has(kind) and tables.weapons.get(row[kind], {}).get("kind") != kind:
+			errors.append("%s.json (%s): \"%s\" is not a %s weapon in weapons.json" % [stem, row.id, row[kind], kind])

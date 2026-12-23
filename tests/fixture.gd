@@ -21,7 +21,9 @@ static func open_board(c: Dictionary, radius := 3) -> Board:
 
 
 static func put_enemy(b: Board, c: Dictionary, at: Vector2i, id := "walker") -> Cell:
-	b.cells[at].occupant = {"kind": "enemy", "id": id, "hp": int(c.data.enemies[id].hp)}
+	b.cells[at].occupant = Stats.new_unit("enemy", c.data.enemies[id])
+	if c.data.enemies[id].traits.has("ranged"):
+		b.cells[at].occupant.dir = 0
 	return b.cells[at]
 
 

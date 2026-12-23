@@ -3,7 +3,7 @@
     "bg": "#0b0d0a", "stone": "#23262a", "stone_light": "#343a3f",
     "ui_panel": "#0d0f0eee", "ui_raised": "#1b1b17", "ui_gold": "#c9a25a", "ui_gold_dim": "#6d5a35",
     "ui_text": "#e2d8c0", "ui_muted": "#a2977f", "hp": "#b8372d", "hp_back": "#3a1512",
-    "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a", "heal": "#8fc56a", "spark": "#f0a04a"
+    "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a", "heal": "#8fc56a", "spark": "#f0a04a", "armour": "#8fb4d8", "select": "#f4ead0"
   },
   "fonts": {
     "header": "res://assets/fonts/Cinzel.ttf", "header_weight": 600,
@@ -42,6 +42,15 @@
     { "id": "enemy_spitter", "painter": "token",
       "palette": { "ring": "#e5483a", "glow": "#b8372d", "body": "#6a3f73", "light": "#a56ab0", "blade": "#e9a7d8", "eyes": "#ffe08a", "outline": "#070407", "shadow": "#00000099" },
       "params": { "shape": "spitter" } },
+    { "id": "enemy_grub", "painter": "token",
+      "palette": { "ring": "#d8c46a", "glow": "#8a7a2e", "body": "#7c8a3a", "light": "#d6e07a", "blade": "#f6f3a0", "eyes": "#0b0d0a", "outline": "#060704", "shadow": "#00000099" },
+      "params": { "shape": "grub" } },
+    { "id": "enemy_archer", "painter": "token",
+      "palette": { "ring": "#e5483a", "glow": "#b8372d", "body": "#a9b0a0", "light": "#d9ddcf", "blade": "#b07a45", "eyes": "#ff6a4a", "outline": "#070504", "shadow": "#00000099" },
+      "params": { "shape": "archer" } },
+    { "id": "pickup_scrap", "painter": "token",
+      "palette": { "ring": "#8fb4d8", "glow": "#3f6a96", "body": "#5d6f80", "light": "#a8bccb", "blade": "#c9a25a", "eyes": "#e8f0f6", "outline": "#050608", "shadow": "#00000099" },
+      "params": { "shape": "scrap" } },
     { "id": "pickup_herbs", "painter": "token",
       "palette": { "ring": "#8fc56a", "glow": "#4f8a3a", "body": "#5f9a44", "light": "#a9d987", "blade": "#d8b878", "eyes": "#ffffff", "outline": "#050804", "shadow": "#00000099" },
       "params": { "shape": "herbs" } },

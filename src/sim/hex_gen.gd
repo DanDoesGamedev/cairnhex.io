@@ -12,7 +12,6 @@ static func make_cell(board: Board, at: Vector2i, ctx: Dictionary) -> Cell:
 	var kind := "enemy" if roll < enemy else "pickup" if roll < enemy + table.pickup_chance else ""
 	if kind != "" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
 		cell.occupant = _make_occupant(kind, cell.terrain, board.threat, ctx)
-	board.threat += int(ctx.tunables.threat_per_hex)
 	return cell
 
 
@@ -38,8 +37,10 @@ static func _make_occupant(kind: String, terrain: String, threat: int, ctx: Dict
 			weights[row.id] = row.weight * row.get("terrain", {}).get(terrain, 1.0)
 	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
 	var id := _pick(weights, rng)
-	var what := {"kind": kind, "id": id, "hp": int(rows[id].hp)}
-	if rows[id].get("attack") == "shot":
+	if kind == "pickup":
+		return {"kind": kind, "id": id, "hp": int(rows[id].hp)}
+	var what := Stats.new_unit(kind, rows[id], threat / int(ctx.tunables.enemy_level_every))
+	if rows[id].traits.has("ranged"):
 		what.dir = rng.randi() % 6
 	return what
 

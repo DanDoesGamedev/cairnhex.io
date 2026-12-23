@@ -24,7 +24,7 @@ static func slide(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
 
 	# Optional: bring the hero back to the middle every N turns (0 = never).
 	var every := int(ctx.tunables.recentre_every)
-	if every > 0 and (board.turn + 1) % every == 0 and board.hero_at != Vector2i.ZERO:
+	if every > 0 and board.turn % every == 0 and board.hero_at != Vector2i.ZERO:
 		var home := board.hero_at
 		board.hero_at = Vector2i.ZERO
 		ev.append({"type": "recentre", "offset": -home})

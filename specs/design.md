@@ -21,34 +21,65 @@ flowchart LR
   A[Loadout from stash] --> B[Swipe / tap a direction]
   B --> C[Step, or bump and shift the line]
   C --> D[Bumps, modifiers, matches, cascades]
-  D --> E[Enemies react, threat +1 per new hex]
+  D --> E[Enemies react, threat +1 per round]
   E --> F{Hero dead?}
   F -- no --> B
   F -- yes --> G[Run summary, keep 1 item]
   G --> A
 ```
 
-- **Hook:** you shift the dungeon by what you do in it. Empty ground is free to walk; killing or taking something slides the line and lets a new hex in.
+- **Hook:** every step slides the line you walk along and lets a new hex in, so each move also reshapes the dungeon.
 - **Fail state:** hero HP reaches 0.
-- **Win state (MVP):** reach the depth goal (boss at threat 200). Endless after that.
+- **Win state (MVP):** reach the depth goal (boss at threat 20). Endless after that.
 
 ## 2. Rules (prototype defaults; every number lives in `data/tunables.json`)
 
-### Turn
-1. Player picks one of 6 directions. There is no waiting: the board is paused until it slides.
-2. What is on the next hex decides the turn:
-   - **Empty:** the hero steps onto it. Nothing slides, unless the whole board is empty.
-   - **Enemy:** bump attack. The hero hits; a survivor hits back. If it dies, the hero steps in and the line slides.
-   - **Pickup:** the hero takes the effect, steps in and the line slides.
+### Turn and round
+
+A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and rises by 1 each new round.
+
+1. Player picks one of 6 directions. There is no waiting. Walking at the board edge does nothing and uses no turn.
+2. **Faster enemies act** (Speed above the hero's), fastest first.
+3. **The hero moves.** What is on the next hex decides how:
+   - **Empty or a pickup:** the hero steps in (taking the effect) and the line slides.
+   - **Enemy:** bump attack. The hero hits, a survivor hits back unless it is a pacifist or has already acted. If it dies, the hero steps in and the line slides.
    - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
-   - **Board edge:** nothing happens and no turn is used.
-3. Each new hex that slides in adds **+1 threat**. The board gains a ring at the `grow_at` marks, up to radius 5; ring hexes add no threat.
-4. Modifiers trigger (`on_enter`, `on_collide`), then matches (3+ connected same modifier), then cascades, repeated until stable.
-5. If the board slid, every enemy that was already on it acts once. A red "!" marks who will hit the hero on the next slide. They only move when their hex slides.
-   - **Melee:** attacks if beside the hero.
-   - **Shooter:** always fires along the way it faces. The shot stops at the first hero, enemy, item or mountain, and harms it. Nobody aims at items on purpose.
-6. Items have HP. One that runs out shatters and its effect is lost.
-7. Status ticks (poison, burn). Death check.
+4. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
+5. Modifiers trigger, then matches, then cascades (Stages 2 and 3).
+6. Regen and conditions tick. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5.
+
+Enemies only move when their hex slides. Items have HP; one that runs out shatters and its effect is lost.
+
+Later exception: when the hex ahead has been **destroyed**, the line moves up to fill the gap instead.
+
+### Stats
+
+Hero and enemies share one stat block (`src/sim/stats.gd`; words in `data/stats.json`).
+
+| Stat | Rule |
+|---|---|
+| Strength | Melee damage = Strength + melee weapon + melee modifiers, at least 1 |
+| Perception | Ranged damage = Perception + ranged weapon + ranged modifiers. Greyed out without a ranged weapon |
+| Arcana | Spell power = Arcana + spell + spell modifiers. Shows `-` until spells exist |
+| Vitality | Max HP = 10 + Vitality × Level for heroes and bosses, Vitality + Level for enemies |
+| Speed | Higher acts first. At least twice the opponent's Speed: attack twice |
+| Block | Each hit loses this much, to a minimum of 1 |
+| Accuracy | 100% unless changed. A hit misses if d100 + the target's Dodge beats it |
+| Dodge | See Accuracy. 0% never avoids a 100% attacker |
+| Armour | Lost before HP; doesn't regenerate, can be added to |
+| Regen | HP per round, tracked in tenths |
+
+The last five show only when they differ from normal. Enemies gain a level every `enemy_level_every` threat: +1 HP, Strength and Perception.
+
+### Traits (`data/traits.json`)
+
+| Trait | Rule |
+|---|---|
+| Aggressive | Attacks when next to the hero, or when the hero is in its line if ranged (it turns to aim) |
+| Ranged (x) | Fires up to x hexes at the first hero, enemy, item or mountain. Without Aggressive it fires the way it faces, every turn |
+| Pacifist | Never attacks, even when hit |
+
+**Warnings:** "!" on an enemy that will hit the hero if nothing changes (red: before your move, orange: after it), and red hatching along the line of a shot.
 
 ### Movement models (`line_shift` chosen in #20; `slide_all` stays as a dev option)
 - **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
@@ -61,22 +92,23 @@ flowchart LR
 |---|---|
 | `shift` | `dir`, `model` |
 | `move` | `uid`, `from`, `to` |
-| `step` | `dir`; a move onto empty ground, followed by `hero_move` |
 | `spawn` | `uid`, `at`, `offset` (slide direction), `terrain`, `occupant` |
 | `grow` | `radius`; always last, followed by a `spawn` per ring hex |
-| `bump` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left) |
+| `bump` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left), `swings[{by, chance, miss, dealt, hp, armour}]` |
 | `kill` | `uid`, `at`, `enemy`, `by` (`hero` or `shot`) |
-| `shot` | `uid`, `at`, `to`, `enemy`, `hit` (`hero`, `enemy`, `pickup`, `terrain` or empty), `target` (uid), `dealt` |
+| `shot` | `uid`, `at`, `to`, `dir`, `enemy`, `miss`, `hit` (`hero`, `enemy`, `pickup`, `terrain` or empty), `target` (uid), `dealt` |
 | `hurt` | `uid`, `at`, `dealt`, `hp` (left): harm to an enemy or item from anything but the hero |
 | `shatter` | `uid`, `at`, `pickup` |
 | `pickup` | `uid`, `at`, `pickup`, `op`, `amount` |
 | `crack` | `uid`, `at`, `dir`, `terrain`, `cleared` |
-| `enemy_attack` | `uid`, `at`, `enemy`, `dealt` |
+| `enemy_attack` | `uid`, `at`, `enemy`, `dealt`, `swings` |
+| `condition` | `condition`: the hero gains it |
+| `regen` | `uid` (-1: the hero), `amount`, `hp` |
 | `hero_died` | `cause` (enemy id); always last |
 | `despawn` | `uid`, `at`, `offset` |
 | `hero_move` | `from`, `to` (`line_shift` only) |
 | `recentre` | `offset`; the events after it are a second slide |
-| `threat` | `delta`, `total` (once per turn) |
+| `round` | `round`, `threat`: a new round begins |
 | `blocked` | `at`, `dir`, `reason` (`terrain` or `edge`); always alone, and the board is unchanged |
 
 ### Edge cases
@@ -93,11 +125,14 @@ The sim reads rows; it never hard-codes them.
 |---|---|---|
 | `data/tunables.json` | one feel constant | see table below |
 | `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `hits`, `becomes`, `enemy_mult`, `art` |
-| `data/pickups.json` | something to walk onto | `id`, `name`, `hp`, `min_threat`, `weight`, `effect{op,amount,stat}`, `art` |
+| `data/pickups.json` | something to walk onto | `id`, `name`, `text`, `hp`, `min_threat`, `weight`, `effect{op,amount,stat,condition}`, `art` |
+| `data/stats.json`, `data/traits.json` | a stat or trait and its words | `id`, `name`, `icon`, `text`, `detail` |
+| `data/weapons.json` | a weapon | `id`, `name`, `kind` (`melee` or `ranged`), `damage`, `inflicts` |
+| `data/conditions.json` | a buff or debuff | `id`, `name`, `good`, `icon`, `turns`, `text`, `stats{stat: change}` |
 | `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
-| `data/enemies.json` | an enemy | `id`, `attack` (`melee` or `shot`), `hp`, `atk`, `armor`, `min_threat`, `weight`, `terrain{id: weight multiplier}`, `art` |
+| `data/enemies.json` | an enemy | `id`, `level`, `stats{}`, `traits{id: x}`, `melee`, `ranged`, `min_threat`, `weight`, `terrain{id: weight multiplier}`, `text`, `art` |
 | `data/difficulties.json` | a difficulty | `id`, `name`, `enemy_mult` |
-| `data/heroes.json` | a hero | `id`, `hp`, `atk`, `energy`, `passive`, `skills` |
+| `data/heroes.json` | a hero | `id`, `level`, `stats{}`, `traits{}`, `melee`, `ranged`, `text`, `art`; later its skills and energy source |
 | `data/strings.json` | player-facing text | key: text |
 | `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
 | `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
@@ -124,21 +159,20 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | Key | Meaning | Start |
 |---|---|---|
 | `movement_model` | `slide_all` or `line_shift` | `line_shift` |
-| `slide_on` | `line_shift`: slide only for `occupied` hexes, or `always` | `occupied` |
 | `directions` | 4 or 6 | 6 |
 | `hex_orientation` | `pointy` or `flat` | `pointy` |
 | `board_radius` | board size at the start of a run (radius 2 = 19 hexes) | 2 |
-| `grow_at` | threat at which each radius grows by one | 2: 12, 3: 30, 4: 60 |
+| `grow_at` | threat at which each radius grows by one | 2: 2, 3: 4, 4: 7 |
 | `safe_spawn_radius` | enemies never appear this close to the hero | 1 |
-| `enemies_act_on` | enemies act when the board `slide`s, or on every `move` | `slide` |
 | `crowd_min`, `crowd_max` | limits of the crowd factor | 0.25, 3 |
 | `difficulty` | row in `data/difficulties.json` | `normal` |
 | `grow_zoom_ms`, `grow_step_ms`, `grow_flip_ms` | growth: zoom out, gap between hexes, one flip | 350, 20, 200 |
 | `shot_ms_per_hex` | shot speed | 45 |
 | `preview_enabled`, `preview_ms` | show the turn while a swipe is held this long | on, 180 |
 | `shift_ms` | slide tween time | 200 |
-| `threat_per_hex` | threat per generated hex | 1 |
-| `threat_step` | breakpoint size | 50 |
+| `round_turns`, `threat_per_round` | turns in a round, threat gained each round | 10, 1 |
+| `enemy_level_every` | threat per extra enemy level | 4 |
+| `long_press_ms` | how long to hold to inspect | 400 |
 | `match_min` | cluster size for a match | 3 |
 | `cascade_max` | cascade loop guard | 8 |
 | `swipe_min_px` | swipe distance threshold | 24 |
@@ -157,6 +191,19 @@ flowchart LR
 
 Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board (about 420 px tall) → event strip (last log line, tap to expand) → action bar (skills, from the MVP) → bottom sheets (Inventory, Stash, Log). Desktop landscape: the same nodes re-anchored into left/right panels, as in the mockups.
 
+### Input and inspecting
+
+| Do this | Mouse | Touch |
+|---|---|---|
+| Move | double-click a hex, drag, arrow keys, QWEASD, pad | tap, swipe, pad |
+| Inspect a hex, enemy or item | click | long press |
+| Hovertext on an icon | hover or click | tap |
+| Icon's full popup | double-click or long press | long press or double tap |
+
+- **Info panel:** docked under the board on wide screens and starts on the hero; over the bottom of the board on phones. `i` opens every number explained, `X` closes it.
+- **Long press** always shows `HoldRing`: an open ring, smaller than its target, that brightens as it fills and drains twice as fast when released.
+- **Hovertext** is for display elements only (`Tips.put`); buttons keep their own press.
+
 ## 5. MVP (first build)
 
 See the milestones in the Epic. MVP = Stage 0–5 prototype loop + title/tutorial + 1 hero + 6 enemies + 6–8 modifiers + ~30 items + 1 boss + save + hub `live` 1.0.
@@ -164,6 +211,29 @@ See the milestones in the Epic. MVP = Stage 0–5 prototype loop + title/tutoria
 ## 6. Roadmap
 
 Milestones: `F · Foundation` → `S0 Movement` → `S1 Collision` → `S2 Modifiers` → `S3 Combos` → `S4 Loot` → `S5 Death & Stash` → `MVP` → `Release`. One issue = one thing; see the Epic for the ordered list.
+
+### Classes, skills and energy
+- Each class starts with its own skills. Perks change them, improve them or unlock more.
+- Energy pays for skills. **Each class earns it differently:** when hurt, by bumping, as turns or rounds pass.
+
+### Perks (on level up)
+- A neon-fantasy **hexflower** of short perk paths, each leading to a specific build.
+- **Reroll:** the hexes crumble and new ones spiral out anticlockwise from the centre. Each reroll shrinks the flower: 7, 5, 3, then 1, which you must take.
+
+### Equipment and death
+- Found items are magic (blue, up to 1 prefix and 1 suffix) or rare (yellow, more; at most 2 of each). Shrines and travelling enchanters add enchantments. A very small grid stash during a run.
+- **The reaper:** on death, a grim reaper stands over the body on black and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items that aren't ancestral yet. Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
+  - No gear or no gold: that choice isn't offered. A small list at bottom right shows what is already ancestral.
+  - Every choice needs confirming; taking nothing needs it twice ("the reaper thinks you're an idiot"). With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
+
+### Town and lineage ("Rogue Legacy meets Darkest Dungeon meets Halls of Torment")
+- **Between runs:** a large, upgradeable stash with tabs; sell gear; a **smith** sells cheap plain gear that only becomes ancestral if chosen after a run; an **enchanter's lab** disenchants gear to learn its enchantment and gain **ether**, then enchants ancestral items with free slots for gold and ether.
+- **Heirs:** each character descends from the last, picked on returning to town. The first two are the tutorial: a set warrior, then a choice of ranger or mage. After that: random names, looks from genetics with rare mutations, a class from the unlocked pool, 0 to 2 drawbacks and 0 or 1 benefit. Drawbacks and traits change play in strange, dramatic ways.
+- **Gold upgrades:** passive gold, fewer or milder drawbacks (or switch some off), more and better benefits, new classes, a perk pick at the start, faster experience, a higher starting threat for power (a devil's deal), random perks on heirs, more heirs to pick from, more kept on death.
+- **Library:** tabs of everything met so far: enemies, items, enchantments, genealogy.
+
+### Story: the wyrd
+An endless, emergent dreamscape that looks like many forgotten lands and kingdoms at once. People keep to safehavens, where nothing changes within tight bounds; outside, the world shifts as if alive and horrors haunt the night. Each generation sends a new hero, the descendant of the last.
 
 ## 7. Inspiration
 

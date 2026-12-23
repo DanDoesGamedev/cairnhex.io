@@ -33,7 +33,7 @@ func test_slide_all_blocked() -> String:
 
 func test_line_shift() -> String:
 	for dir in 6:
-		var c := Fixture.ctx({"movement_model": "line_shift", "slide_on": "always"})
+		var c := Fixture.ctx({"movement_model": "line_shift"})
 		var b := Fixture.open_board(c)
 		b.hero_at = Vector2i(0, 1)
 		var line := Hex.line(b.hero_at, dir, 3)
@@ -66,7 +66,7 @@ func test_line_shift_blocked() -> String:
 
 
 func test_recentre() -> String:
-	var c := Fixture.ctx({"movement_model": "line_shift", "slide_on": "always", "recentre_every": 2, "threat_per_hex": 0})
+	var c := Fixture.ctx({"movement_model": "line_shift", "recentre_every": 2})
 	var b := Fixture.open_board(c)
 	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0}]
 	Turn.resolve(b, Hex.Dir.E, c)

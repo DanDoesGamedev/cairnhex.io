@@ -3,7 +3,7 @@ class_name TokenView
 extends Node2D
 
 var occupant: Dictionary
-var warning := false: # will hit the hero the next time the board slides
+var warning := "": # "", "soon" (attacks after the hero moves) or "now" (before)
 	set(v):
 		if v != warning:
 			warning = v
@@ -14,16 +14,24 @@ var _max_hp := 0
 
 
 func _init(what: Dictionary, size: float) -> void:
-	occupant = what.duplicate()
+	occupant = what.duplicate(true)
 	_size = size
 	var row: Dictionary = Data.tables["enemies" if what.kind == "enemy" else "pickups"][what.id]
 	_row = Data.art.rows[row.art]
-	_max_hp = int(row.hp)
+	_max_hp = Stats.max_hp(what, Data.tables) if what.kind == "enemy" else int(row.hp)
 	z_index = 1 # above every tile, so a lunge isn't covered by the row in front
 
 
-func set_hp(hp: int) -> void:
-	occupant.hp = hp
+# Takes hp and armour from an event or an occupant.
+func set_health(from: Dictionary) -> void:
+	occupant.hp = from.hp
+	if occupant.has("armour"):
+		occupant.armour = from.get("armour", occupant.armour)
+	queue_redraw()
+
+
+func turn_to(dir: int) -> void:
+	occupant.dir = dir
 	queue_redraw()
 
 
@@ -42,15 +50,16 @@ func _draw() -> void:
 	b.line(Vector2(-half, y), Vector2(half, y), 4, Color(p.hp_back))
 	if occupant.hp > 0:
 		b.line(Vector2(-half, y), Vector2(lerpf(-half, half, occupant.hp / float(_max_hp)), y), 4, Color(p.hp if enemy else p.heal).lightened(0.15))
-	if warning:
+	if warning != "":
+		var alarm := Color(p.blocked if warning == "now" else p.spark)
 		var c := Vector2(_size * 0.5, -_size * 0.5)
 		b.ellipse(c, Vector2(9, 9), Color(p.bg), Color(p.bg), 20)
-		b.ellipse(c, Vector2(7.5, 7.5), Color(p.blocked), Color(p.blocked), 20)
+		b.ellipse(c, Vector2(7.5, 7.5), alarm, alarm, 20)
 		b.line(c + Vector2(0, -4.6), c + Vector2(0, 1), 2.6, Color.WHITE)
 		b.ellipse(c + Vector2(0, 3.8), Vector2(1.5, 1.5), Color.WHITE, Color.WHITE, 8)
 	b.draw(self)
 	Fx.text(self, Vector2(0, y - 2), str(occupant.hp), maxi(13, int(_size * 0.3)), Color(p.ui_text))
-	if occupant.has("dir"):
+	if occupant.has("dir") and Stats.trait_value(occupant, "aggressive", Data.tables) == 0: # the rest turn to aim
 		TokenPainter.draw_aim(self, _size, _row, angle)
 
 

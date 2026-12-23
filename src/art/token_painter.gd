@@ -49,6 +49,9 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
 	match String(row.params.shape):
 		"skeleton": _skeleton(b, t, size, p)
+		"archer": _skeleton(b, t, size, p, true)
+		"grub": _grub(b, t, size, p)
+		"scrap": _scrap(b, t, size, p)
 		"brute": _brute(b, t, size, p)
 		"crawler": _crawler(b, t, size, p)
 		"spitter": _spitter(b, size, angle, p)
@@ -57,8 +60,8 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 	b.draw(ci)
 
 
-# Thin and upright: skull, ribs, a raised blade.
-static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+# Thin and upright: skull, ribs, a raised blade or a bow.
+static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary, bow := false) -> void:
 	var bones: Array[PackedVector2Array] = [
 		PackedVector2Array([Vector2(0, -0.4), Vector2(0, 0.1)]), # spine
 		PackedVector2Array([Vector2(-0.17, -0.3), Vector2(0.17, -0.3)]),
@@ -70,9 +73,17 @@ static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -
 		PackedVector2Array([Vector2(0, 0.1), Vector2(0.13, 0.24), Vector2(0.14, 0.42)])]
 	for bone in bones:
 		b.polyline(t * bone, size * 0.17, Color(p.outline))
-	b.line(t * Vector2(0.36, -0.2), t * Vector2(0.52, -0.82), size * 0.15, Color(p.outline))
+	var limb := t * PackedVector2Array([Vector2(0.22, -0.84), Vector2(0.44, -0.66), Vector2(0.52, -0.34), Vector2(0.46, -0.02), Vector2(0.26, 0.18)])
+	if bow:
+		b.polyline(limb, size * 0.17, Color(p.outline))
+	else:
+		b.line(t * Vector2(0.36, -0.2), t * Vector2(0.52, -0.82), size * 0.15, Color(p.outline))
 	b.ellipse(t * Vector2(0, -0.58), Vector2(0.24, 0.25) * size, Color(p.outline), Color(p.outline), 18)
-	b.line(t * Vector2(0.37, -0.24), t * Vector2(0.51, -0.79), size * 0.065, Color(p.blade))
+	if bow:
+		b.line(limb[0], limb[-1], size * 0.03, Color(p.light))
+		b.polyline(limb, size * 0.085, Color(p.blade))
+	else:
+		b.line(t * Vector2(0.37, -0.24), t * Vector2(0.51, -0.79), size * 0.065, Color(p.blade))
 	for bone in bones:
 		b.polyline(t * bone, size * 0.075, Color(p.body))
 	b.ellipse(t * Vector2(0, -0.6), Vector2(0.18, 0.17) * size, Color(p.body), Color(p.light), 18)
@@ -120,6 +131,32 @@ static func _crawler(b: TriBatch, t: Transform2D, size: float, p: Dictionary) ->
 	b.line(t * Vector2(0, -0.2), t * Vector2(0, 0.12), size * 0.035, Color(p.outline))
 	for x: float in [-0.1, 0.1]:
 		b.ellipse(t * Vector2(x, 0.17), Vector2(0.045, 0.045) * size, Color(p.eyes), Color(p.eyes), 8)
+
+
+# A fat glowing caterpillar.
+static func _grub(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var parts: Array[Vector3] = [Vector3(-0.38, 0.14, 0.2), Vector3(-0.16, 0.0, 0.25), Vector3(0.1, 0.04, 0.26), Vector3(0.34, -0.12, 0.24)]
+	b.glow_ring(t * Vector2(-0.38, 0.14), Vector2(0.2, 0.2) * size, size * 0.22, Color(Color(p.blade), 0.6), 20)
+	for part in parts:
+		b.ellipse(t * Vector2(part.x, part.y), Vector2.ONE * (part.z + 0.06) * size, Color(p.outline), Color(p.outline), 18)
+	for i in parts.size():
+		var part := parts[i]
+		b.ellipse(t * Vector2(part.x, part.y), Vector2.ONE * part.z * size, Color(p.body), Color(p.blade if i == 0 else p.light), 18)
+	for x: float in [0.28, 0.42]:
+		b.line(t * Vector2(x, -0.32), t * Vector2(x + 0.05, -0.5), size * 0.05, Color(p.outline))
+		b.ellipse(t * Vector2(x, -0.14), Vector2(0.04, 0.055) * size, Color(p.eyes), Color(p.eyes), 10)
+
+
+# A dented breastplate.
+static func _scrap(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var plate := t * PackedVector2Array([Vector2(-0.4, -0.5), Vector2(-0.16, -0.56), Vector2(0, -0.42), Vector2(0.16, -0.56), Vector2(0.4, -0.5),
+		Vector2(0.34, -0.14), Vector2(0.3, 0.2), Vector2(0, 0.36), Vector2(-0.3, 0.2), Vector2(-0.34, -0.14)])
+	b.polyline(plate, size * 0.13, Color(p.outline), true)
+	b.shape(plate, Color(p.body))
+	b.shape(t * PackedVector2Array([Vector2(-0.4, -0.5), Vector2(-0.16, -0.56), Vector2(0, -0.42), Vector2(0, 0.36), Vector2(-0.3, 0.2), Vector2(-0.34, -0.14)]), Color(p.light))
+	b.line(t * Vector2(-0.33, -0.12), t * Vector2(0.33, -0.12), size * 0.06, Color(p.blade))
+	b.line(t * Vector2(0.12, 0.02), t * Vector2(0.24, 0.14), size * 0.04, Color(p.outline))
+	b.line(t * Vector2(-0.24, -0.4), t * Vector2(-0.2, -0.24), size * 0.05, Color(p.eyes))
 
 
 # An arrowhead on the side a shooter fires. Drawn last so the hp bar can't cover it.

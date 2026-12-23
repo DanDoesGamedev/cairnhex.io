@@ -34,9 +34,13 @@ func _ready() -> void:
 	_input.view = _view
 	_input.direction_chosen.connect(_on_direction)
 	_input.preview_changed.connect(_on_preview)
+	_input.inspected.connect(func(at: Vector2) -> void: _hud.select(_view.uid_at(at)))
 	_input.dev_toggled.connect(_dev.toggle)
 	_view.finished.connect(_on_slide_finished)
 	_hud.setup(_layout)
+	_hud.selection_changed.connect(_view.select)
+	_input.tips = _hud.tips
+	_input.ring = _hud.ring
 	_hud.dir_pressed.connect(_on_direction)
 	_hud.dir_hovered.connect(_on_preview)
 	_hud.cardinal_pressed.connect(_input.choose_cardinal)
@@ -86,6 +90,8 @@ func _on_direction(dir: int) -> void:
 	_count(dir)
 	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
 	var events := Turn.resolve(board, dir, Data.ctx(Rng.current))
+	if events.is_empty():
+		return
 	if events[0].type == "blocked":
 		_blocked += 1
 	_hud.on_turn(events, board)
