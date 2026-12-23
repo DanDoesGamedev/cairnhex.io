@@ -48,17 +48,26 @@ If it covers something of yours:
 
 | Path | What |
 |---|---|
-| `index.html` | Interim page with the **Quit** button back to the hub, until CI exports the Godot build |
 | `project.godot` | Godot 4.6 project (GDScript only). Open this folder in Godot and press F5 |
-| `scenes/`, `src/` | Godot scenes and GDScript |
-| `specs/design.md` | Design plan: loop, rules, data schemas, MVP, roadmap (template to fill in) |
-| `specs/decisions.md` | Append-only decisions log |
-| `.github/ISSUE_TEMPLATE/` | **Epic** (one per game) and **Feature** (one thing per issue) |
-| `data/` | Content as JSON (cards, units, levels) and `tunables.json` for feel constants |
-| `scripts/validate-manifest.mjs` | Manifest check, run in CI |
-| `stack/art/` | Optional art modules (see below). Not deployed |
-| `scripts/art.mjs`, `scripts/validate-art.mjs` | Copy art modules into the game; check `art/art.json` |
-| `.github/workflows/deploy.yml` | Check on PRs; check and deploy on `main` |
+| `src/core/`, `src/sim/` | Rules: hex maths, board, movement. No nodes |
+| `src/view/`, `src/art/`, `src/ui/`, `src/input/` | Drawing, theme, HUD and input |
+| `data/`, `art/art.json` | Content, feel constants (`data/tunables.json`), palette and art rows |
+| `tests/` | Headless tests |
+| `specs/` | `design.md` (rules, schemas, roadmap) and `decisions.md` (append-only log) |
+| `web/og.jpg` | Share image, copied into the deployed site |
+| `export_presets.cfg` | Web export, including the Quit link and version badge (`html/head_include`) |
+| `.github/workflows/deploy.yml` | Tests on PRs; tests, web export and deploy on `main` |
+
+## Test and playtest
+
+```bash
+GODOT=/path/to/godot scripts/check-game.sh   # import, tests, then run the main scene
+```
+
+| URL flag | What |
+|---|---|
+| `?dev=1` | Dev panel: switch movement model, directions, radius and hex shape; nudge any tunable. Also the backquote key or a three-finger tap |
+| `?seed=42` | Same board every time |
 
 ## Art modules (optional)
 

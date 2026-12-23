@@ -2,8 +2,29 @@
   "title": "Cairnhex",
   "tag": "Hex-sliding roguelite · browser",
   "detail": "Shift the dungeon around your hero, chain tile combos, loot, die, keep one item.",
-  "status": "wip",
-  "version": "0.1",
+  "status": "live",
+  "version": "1.0",
   "order": 100,
-  "genre": "Roguelike"
+  "genre": "Roguelike",
+  "shots": {
+    "steps": [
+      {
+        "wait": 6000
+      }
+    ],
+    "count": 3,
+    "every": 2500,
+    "between": [
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "wait": 600
+      },
+      {
+        "press": "ArrowUp"
+      }
+    ],
+    "clip": "canvas"
+  }
 }

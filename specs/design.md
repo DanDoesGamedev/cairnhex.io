@@ -37,7 +37,7 @@ flowchart LR
 ### Turn
 1. Player chooses: **Shift** (one of 4 or 6 directions) or **Hold** (stand still and attack adjacent).
 2. Shift resolves through the active movement model (see below). Blocked → bump attack instead, board unchanged.
-3. New hexes generated at the trailing edge: threat **+1 each**.
+3. New hexes generated at the edge the board slid away from: threat **+1 each** (radius 3: `slide_all` adds 7 per move, `line_shift` adds 1).
 4. Modifiers trigger (`on_enter`, `on_collide`), then matches (3+ connected same modifier), then cascades, repeated until stable.
 5. Enemies act (adjacent attack, intent shown one turn ahead).
 6. Status ticks (poison, burn). Death check.
@@ -45,6 +45,20 @@ flowchart LR
 ### Movement models (both prototyped, one kept: decision issue in Stage 0)
 - **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
 - **B · `line_shift`:** hero moves one hex; only the line the hero moved along shifts; front hex drops off, new hex enters at the back (original GDD).
+
+### Events (what a turn returns)
+`Turn.resolve(board, action, ctx)` changes the board and returns a list of events. Views animate them; tests assert on them.
+
+| Event | Fields |
+|---|---|
+| `shift` | `dir`, `model` |
+| `move` | `uid`, `from`, `to` |
+| `spawn` | `uid`, `at`, `offset` (slide direction), `terrain` |
+| `despawn` | `uid`, `at`, `offset` |
+| `hero_move` | `from`, `to` (`line_shift` only) |
+| `recentre` | `offset`; the events after it are a second slide |
+| `threat` | `delta`, `total` (once per turn) |
+| `blocked` | `at`, `dir`, `reason` (`terrain` or `edge`); always alone, and the board is unchanged |
 
 ### Edge cases
 - A shift into an enemy or a `blocks` tile: no board change, bump damage both ways.
@@ -62,6 +76,8 @@ The sim reads rows; it never hard-codes them.
 | `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
 | `data/enemies.json` | an enemy | `id`, `hp`, `atk`, `armor`, `min_threat`, `weight`, `art` |
 | `data/heroes.json` | a hero | `id`, `hp`, `atk`, `energy`, `passive`, `skills` |
+| `data/strings.json` | player-facing text | key: text |
+| `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
 | `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
 | `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
 | `data/spawn.json` | a spawn table | `threat_min`, `weights{empty,enemy,modifier,treasure}` |
@@ -87,6 +103,10 @@ The sim reads rows; it never hard-codes them.
 | `match_min` | cluster size for a match | 3 |
 | `cascade_max` | cascade loop guard | 8 |
 | `swipe_min_px` | swipe distance threshold | 24 |
+| `input_sense` | `walk` (go towards the swipe) or `push` (hexes slide along the swipe) | `walk` |
+| `recentre_every` | `line_shift`: bring the hero back to the middle every N moves (0 = never) | 0 |
+| `camera_follow` | `line_shift`: how far the camera follows the hero (0 to 1) | 0.5 |
+| `layout.*` | HUD zone sizes in CSS pixels | |
 
 ## 4. Screens
 
