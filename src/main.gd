@@ -2,8 +2,7 @@
 extends Node
 
 var board: Board
-var _queued := {} # one action may wait while a turn plays
-var _aiming := false # the next direction strikes instead of moving
+var _queued := -1 # one direction may wait while a turn plays
 var _last_dir := -1
 var _last_move_ms := 0
 var _moves := 0
@@ -34,15 +33,12 @@ func _ready() -> void:
 	$Back/Backdrop.texture = _baker.get_texture()
 	_input.view = _view
 	_input.direction_chosen.connect(_on_direction)
-	_input.hold_chosen.connect(_on_hold)
 	_input.preview_changed.connect(_on_preview)
 	_input.dev_toggled.connect(_dev.toggle)
 	_view.finished.connect(_on_slide_finished)
 	_hud.setup(_layout)
 	_hud.dir_pressed.connect(_on_direction)
 	_hud.dir_hovered.connect(_on_preview)
-	_hud.hold_pressed.connect(_on_hold.bind(-1))
-	_hud.aim_pressed.connect(_set_aiming.bind(true))
 	_hud.cardinal_pressed.connect(_input.choose_cardinal)
 	_hud.new_board_pressed.connect(_on_dev_action.bind("new_board"))
 	_dev.setup(_layout)
@@ -66,51 +62,30 @@ func new_board() -> void:
 	Rng.reseed(Rng.current.seed_value) # rewind the streams so a seed always gives the same board
 	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current))
 	_input.board = board
-	_queued = {}
-	_aiming = false
+	_queued = -1
 	_view.show_board(board)
 	_hud.on_board(board)
 
 
-func _on_direction(dir: int) -> void:
-	if _aiming:
-		_set_aiming(false)
-		var cell: Cell = board.cells.get(Hex.neighbor(board.hero_at, dir))
-		if cell and cell.has_enemy(): # aiming at nothing just stops aiming
-			_on_hold(dir)
-	else:
-		_act({"type": "shift", "dir": dir})
-
-
-func _on_hold(dir: int) -> void:
-	_act({"type": "hold", "dir": dir})
-
-
-func _set_aiming(on: bool) -> void:
-	_aiming = on
-	_hud.show_aim(on)
-
-
-# While the player holds a swipe or points at a hex: show the turn before it is taken.
+# While the player holds a swipe or points at a hex: show the move before it is made.
 func _on_preview(dir: int) -> void:
 	var events: Array[Dictionary] = []
 	if dir >= 0 and Data.tunables.preview_enabled and not _view.playing:
-		events = Turn.preview(board, {"type": "hold" if _aiming else "shift", "dir": dir}, Data.ctx(Rng.current))
+		events = Turn.preview(board, dir, Data.ctx(Rng.current))
 	_view.show_preview(events)
 	_hud.show_preview(events)
 
 
-func _act(action: Dictionary) -> void:
+func _on_direction(dir: int) -> void:
 	if _view.playing:
-		if _queued.is_empty():
-			_queued = action
+		if _queued < 0:
+			_queued = dir
 		return
 	if board.hero.hp <= 0:
 		return
-	if action.type == "shift":
-		_count(action.dir)
+	_count(dir)
 	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
-	var events := Turn.resolve(board, action, Data.ctx(Rng.current))
+	var events := Turn.resolve(board, dir, Data.ctx(Rng.current))
 	if events[0].type == "blocked":
 		_blocked += 1
 	_hud.on_turn(events, board)
@@ -124,18 +99,18 @@ func _on_slide_finished() -> void:
 		if problem != "":
 			push_error("view desync: " + problem)
 	if board.hero.hp <= 0:
-		_queued = {}
+		_queued = -1
 		_hud.show_death(board)
-	elif not _queued.is_empty():
-		var action := _queued
-		_queued = {}
-		_act(action)
+	elif _queued >= 0:
+		var dir := _queued
+		_queued = -1
+		_on_direction(dir)
 
 
 func _on_layout_changed() -> void:
 	var zone := _layout.board_zone()
 	_view.fit(zone)
-	_queued = {}
+	_queued = -1
 	if board.hero.hp <= 0: # refitting drops the animation that would have led here
 		_hud.show_death(board)
 	_baker.size = Vector2i(_layout.size)

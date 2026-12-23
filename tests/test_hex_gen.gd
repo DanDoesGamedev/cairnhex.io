@@ -24,7 +24,7 @@ func test_weights_respected() -> String:
 func test_threat_per_hex() -> String:
 	var c := Fixture.ctx({"movement_model": "slide_all"})
 	var b := Fixture.open_board(c)
-	var ev := Turn.resolve(b, {"type": "shift", "dir": Hex.Dir.E}, c)
+	var ev := Turn.resolve(b, Hex.Dir.E, c)
 	# The leading edge of a radius-3 board has 7 hexes on it across two sides.
 	if b.threat != Fixture.count(ev, "spawn") or Fixture.count(ev, "threat") != 1:
 		return "threat %d after %d spawns" % [b.threat, Fixture.count(ev, "spawn")]

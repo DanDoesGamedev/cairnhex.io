@@ -5,7 +5,7 @@ var uid: int
 var terrain: String
 var cracks := 0 # hits taken by breakable terrain
 var modifier := ""
-var occupant := {} # {kind: "enemy", id, hp} or {kind: "pickup", id}; always moves with its cell
+var occupant := {} # {kind: "enemy" or "pickup", id, hp}, plus dir for shooters; moves with its cell
 
 
 func _init(id: int, t := "floor") -> void:

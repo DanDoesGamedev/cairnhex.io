@@ -1,11 +1,9 @@
-# On-screen direction buttons around a Hold button.
+# On-screen direction buttons.
 class_name DirPad
 extends Control
 
 signal dir_pressed(dir: int)
 signal cardinal_pressed(cardinal: Vector2i)
-signal hold_down
-signal hold_pressed
 signal dir_hovered(dir: int) # -1 when the pointer leaves
 
 const SPACING := 33.0 # hex size of the pad's own little board
@@ -17,9 +15,6 @@ func rebuild() -> void:
 		c.queue_free()
 	var pointy: bool = Data.tunables.hex_orientation == "pointy"
 	custom_minimum_size = Hex.board_extent(1, pointy) * SPACING
-	var hold := _add(HexButton.new("sword", 0.0, pointy), Vector2.ZERO)
-	hold.button_down.connect(hold_down.emit)
-	hold.pressed.connect(hold_pressed.emit)
 	if int(Data.tunables.directions) == 6:
 		for d in 6:
 			var at := Hex.to_pixel(Hex.DIRS[d], SPACING, pointy)

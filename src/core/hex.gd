@@ -28,6 +28,7 @@ static func in_board(h: Vector2i, radius: int) -> bool:
 	return distance(h, Vector2i.ZERO) <= radius
 
 
+# In order around the edge, so neighbours in the list touch on the board.
 static func ring(radius: int) -> Array[Vector2i]:
 	if radius == 0:
 		return [Vector2i.ZERO]

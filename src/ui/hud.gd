@@ -5,8 +5,6 @@ extends Control
 signal dir_pressed(dir: int)
 signal cardinal_pressed(cardinal: Vector2i)
 signal new_board_pressed
-signal hold_pressed
-signal aim_pressed
 signal dir_hovered(dir: int)
 
 const LOG_LINES := 30
@@ -19,7 +17,7 @@ var _top := Panel.new()
 var _badge := Control.new()
 var _name := Label.new()
 var _hp: StatBar
-var _energy: StatBar
+var _attack := Label.new()
 var _threat_panel := Panel.new()
 var _threat_title := Label.new()
 var _threat := Label.new()
@@ -27,7 +25,6 @@ var _menu_button := Button.new()
 var _hint_panel := Panel.new()
 var _hint := Label.new()
 var _bottom := Panel.new()
-var _hold := Button.new()
 var _pad := DirPad.new()
 var _progress: PanelContainer
 var _relics: PanelContainer
@@ -42,8 +39,6 @@ var _log_button := Button.new() # over the hint: opens the log
 var _recent: Label # the last lines, on wide screens
 var _lines: PackedStringArray = [] # newest first
 var _now := "" # what the last turn did
-var _held_from := 0
-var _atk := 0
 var _killer := ""
 var _pad_toggle := Button.new()
 
@@ -55,8 +50,6 @@ func setup(l: Layout) -> void:
 	var hero: Dictionary = Data.tables.heroes.bladebound
 	_hp = StatBar.new("heart", Color(_p.hp), Color(_p.hp_back))
 	_hp.set_values(int(hero.hp), int(hero.hp))
-	_energy = StatBar.new("gem", Color(_p.energy), Color(_p.energy).darkened(0.7))
-	_energy.set_values(int(hero.energy), int(hero.energy))
 	_name.text = hero.name
 	_name.theme_type_variation = "Header"
 	_name.clip_text = true
@@ -79,10 +72,6 @@ func setup(l: Layout) -> void:
 	_pad_toggle.pressed.connect(func() -> void: layout.pad_visible = not layout.pad_visible)
 	_pad_toggle.add_child(Icon.new("pad", Color(_p.ui_gold), 26))
 
-	_hold.add_child(Icon.new("sword", Color(_p.ui_gold), 28))
-	for source: Object in [_hold, _pad]:
-		source.connect("button_down" if source == _hold else "hold_down", func() -> void: _held_from = Time.get_ticks_msec())
-		source.connect("pressed" if source == _hold else "hold_pressed", _on_hold)
 	_pad.dir_hovered.connect(dir_hovered.emit)
 	_log_button.flat = true
 	_log_button.tooltip_text = _s.log
@@ -97,13 +86,13 @@ func setup(l: Layout) -> void:
 	_recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_recent.clip_text = true # or its first, zero-width layout stretches the card
 	_recent.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _energy, _threat_title, _threat, _hint]:
+	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _attack, _threat_title, _threat, _hint]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE # swipes may start anywhere but on a button
 		add_child(n)
-	for n: Control in [_log_button, _hold, _pad, _menu_button, _pad_toggle]:
+	for n: Control in [_log_button, _pad, _menu_button, _pad_toggle]:
 		add_child(n)
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for b: Button in [_log_button, _hold, _menu_button, _pad_toggle]:
+	for b: Button in [_log_button, _menu_button, _pad_toggle]:
 		b.focus_mode = Control.FOCUS_NONE # arrow keys belong to the board
 	_build_sheets()
 	layout.layout_changed.connect(_place)
@@ -136,14 +125,6 @@ func on_turn(events: Array[Dictionary], board: Board) -> void:
 	_show_hint()
 
 
-func show_aim(on: bool) -> void:
-	_hold.set_pressed_no_signal(on)
-	if on:
-		_hint.text = _s.aim
-	else:
-		_show_hint()
-
-
 # The line the previewed turn would log; no events puts the usual line back.
 func show_preview(events: Array[Dictionary]) -> void:
 	var line := LogFormatter.line(events, Data.tables)
@@ -169,23 +150,11 @@ func _open(sheet: Sheet) -> void:
 	sheet.place(layout)
 
 
-func _on_hold() -> void:
-	if Time.get_ticks_msec() - _held_from >= Data.tunables.hold_aim_ms:
-		aim_pressed.emit()
-	else:
-		hold_pressed.emit()
-
-
 func _show_board(board: Board) -> void:
 	_threat.text = str(board.threat)
 	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else "%s  ·  %s" % [_s.turn.format({"turn": board.turn}), _s.threat]
 	_hp.set_values(board.hero.hp, board.hero.max_hp)
-	_atk = Combat.damage(board.hero.atk, 0, Data.tunables.hold_mult)
-	_show_hold()
-
-
-func _show_hold() -> void:
-	_hold.text = "%s\n%s" % [_s.hold, _s["hold_detail" if _hold.size.x > 300 else "hold_detail_short"].format({"atk": _atk})]
+	_attack.text = "%s %d" % [_s.attack, board.hero.atk]
 
 
 func _show_hint() -> void:
@@ -204,10 +173,9 @@ func _place() -> void:
 	var roomy := landscape and not layout.compact
 	_pad.visible = pad
 	_pad_toggle.set_pressed_no_signal(pad)
-	_hold.visible = landscape or not pad
 	_threat_panel.visible = landscape
-	_bottom.visible = not landscape
-	_energy.visible = landscape
+	_bottom.visible = pad and not landscape
+	_name.visible = landscape # no room beside the threat on a phone
 	for n: Control in [_progress, _relics, _inventory]:
 		n.visible = roomy
 
@@ -219,7 +187,7 @@ func _place() -> void:
 		_put(_menu_button, w - 48 - 8, top + 8, 48, 48)
 		_put(_threat_title, w - 122, top + 7, 60, 18)
 		_put(_threat, w - 122, top + 24, 60, 32)
-		_put(_name, x, top + 7, w - 126 - x, 24)
+		_put(_attack, x, top + 7, w - 126 - x, 24)
 		_put(_hp, x, top + 34, w - 130 - x, 18)
 		var bar := h - layout.action_height()
 		_put(_hint_panel, -1, bar - l.event_strip, w + 2, l.event_strip + 1)
@@ -227,7 +195,6 @@ func _place() -> void:
 		_put(_pad_toggle, w - 48 - 8, bar - l.event_strip, 48, l.event_strip)
 		_put(_log_button, 0, bar - l.event_strip, w - 60, l.event_strip)
 		_put(_bottom, -1, bar, w + 2, layout.action_height() + 1)
-		_put(_hold, m, bar + m, w - m * 2, l.action_bar - m * 2 - 8)
 		_put(_pad, (w - _pad.custom_minimum_size.x) / 2.0, bar + 4, _pad.custom_minimum_size.x, _pad.custom_minimum_size.y)
 	else:
 		var side := layout.side_width() - m
@@ -239,7 +206,7 @@ func _place() -> void:
 		_put(_badge, x + 10, y + 12, 56, 84 if roomy else 56)
 		_put(_name, x + 76, y + 10, side - 86, 26)
 		_put(_hp, x + 76, y + 44, side - 88, 20)
-		_put(_energy, x + 76, y + 72, side - 88, 20)
+		_put(_attack, x + 76, y + 70, side - 88, 24)
 		y += 108 + m
 		_put(_threat_panel, x, y, side, 64)
 		_put(_threat_title, x + 10, y + 20, side - 80, 24)
@@ -252,9 +219,7 @@ func _place() -> void:
 		_put(_log_button, x, h - 72 - m, side, 72)
 
 		x = w - side - m - layout.inset_right
-		var hold_h := 72.0
-		var foot := h - m - 14 - hold_h # 14: the version badge sits in this corner
-		_put(_hold, x, foot, side, hold_h)
+		var foot := h - 14 # the version badge sits in this corner
 		if pad:
 			foot -= _pad.custom_minimum_size.y + m
 			_put(_pad, x + (side - _pad.custom_minimum_size.x) / 2.0, foot, _pad.custom_minimum_size.x, _pad.custom_minimum_size.y)
@@ -262,15 +227,12 @@ func _place() -> void:
 	_name.add_theme_font_size_override("font_size", 14 if _name.size.x < 125 else 18)
 	for bar: Panel in [_top, _hint_panel, _bottom]:
 		bar.theme_type_variation = "" if landscape else "Bar"
-	var lock: Control = _hold.get_child(0)
-	lock.position = Vector2(20 if _hold.size.x > 240 else 8, (_hold.size.y - lock.size.y) / 2.0)
 	for b: Button in [_menu_button, _pad_toggle]:
 		var icon: Control = b.get_child(0)
 		icon.position = (b.size - icon.size) / 2.0
 	_badge.queue_redraw()
 	for sheet: Sheet in [_menu, _log, _death]:
 		sheet.place(layout)
-	_show_hold()
 
 
 func _put(n: Control, x: float, y: float, w: float, h: float) -> void:
@@ -340,6 +302,12 @@ func _draw_badge(row: Dictionary) -> void:
 func _build_sheets() -> void:
 	_menu = Sheet.new(_s.menu)
 	_menu.add_button(_s.menu_new, new_board_pressed.emit)
+	var sound := _menu.add_button("", Callable(), false)
+	var show_sound := func() -> void: sound.text = _s.sound_off if AudioServer.is_bus_mute(0) else _s.sound_on
+	show_sound.call()
+	sound.pressed.connect(func() -> void:
+		AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+		show_sound.call())
 	_menu.add_button(_s.menu_close)
 	_log = Sheet.new(_s.log)
 	var scroll := ScrollContainer.new()

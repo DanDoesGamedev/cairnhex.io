@@ -64,8 +64,8 @@ func log_turn(events: Array[Dictionary]) -> void:
 			parts.append("shift %s" % Hex.Dir.find_key(e.dir))
 		elif e.type == "blocked":
 			parts.append("blocked %s (%s)" % [Hex.Dir.find_key(e.dir), e.reason])
-		elif e.type in ["bump", "hold"]:
-			parts.append("%s -%d/-%d" % [e.type, e.dealt, e.taken])
+		elif e.type == "bump":
+			parts.append("bump -%d/-%d" % [e.dealt, e.taken])
 		elif e.type == "threat":
 			parts.append("threat +%d" % e.delta)
 		else:

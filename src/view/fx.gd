@@ -45,6 +45,25 @@ static func sparks(parent: Node2D, at: Vector2, color: Color) -> void:
 	s.finished.connect(s.queue_free)
 
 
+# Breaks something into spinning shards in its own colours.
+static func shatter(parent: Node2D, at: Vector2, size: float, colors: Array[Color]) -> void:
+	for i in 14:
+		var shard := Polygon2D.new()
+		var r := size * randf_range(0.1, 0.24)
+		shard.polygon = PackedVector2Array([Vector2(r, 0), Vector2.from_angle(randf_range(1.6, 2.6)) * r, Vector2.from_angle(randf_range(3.6, 4.8)) * r])
+		shard.color = colors[i % colors.size()]
+		shard.position = at + Vector2(randf_range(-0.2, 0.2), randf_range(-0.4, 0.2)) * size
+		shard.z_index = 3
+		parent.add_child(shard)
+		var out := Vector2.from_angle(TAU * i / 14.0 + randf_range(-0.2, 0.2)) * size * randf_range(0.6, 1.3)
+		var t := randf_range(0.3, 0.5)
+		var tween := shard.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(shard, "position", shard.position + out + Vector2(0, size * 0.3), t)
+		tween.tween_property(shard, "rotation", randf_range(-6, 6), t)
+		tween.tween_property(shard, "modulate:a", 0.0, t).set_ease(Tween.EASE_IN)
+		tween.chain().tween_callback(shard.queue_free)
+
+
 static func flash(n: Node2D) -> void:
 	n.modulate = Color(2.5, 2.5, 2.5)
 	n.create_tween().tween_property(n, "modulate", Color.WHITE, 0.12)

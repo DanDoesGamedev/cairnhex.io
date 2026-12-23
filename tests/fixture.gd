@@ -11,9 +11,8 @@ static func ctx(overrides := {}, seed_value := 42) -> Dictionary:
 	return {"data": data, "tunables": data.tunables, "rng": SeededRng.new(seed_value)}
 
 
-# All floor, nobody home, and nothing arrives.
+# All floor and nobody home.
 static func open_board(c: Dictionary, radius := 3) -> Board:
-	c.tunables.min_filled = 0.0
 	var b := Board.generate(radius, c)
 	for h in b.cells:
 		b.cells[h].terrain = "floor"

@@ -29,15 +29,17 @@ func add_label(muted := false) -> Label:
 	return l
 
 
-func add_button(text: String, action := Callable()) -> void:
+func add_button(text: String, action := Callable(), closes := true) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size.y = 48
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(hide)
+	if closes:
+		b.pressed.connect(hide)
 	if action.is_valid():
 		b.pressed.connect(action)
 	box.add_child(b)
+	return b
 
 
 func place(layout: Layout) -> void:

@@ -4,7 +4,6 @@ class_name DirInput
 extends Node
 
 signal direction_chosen(dir: int)
-signal hold_chosen(dir: int) # -1: hit the weakest
 signal preview_changed(dir: int) # -1: nothing to preview
 signal dev_toggled
 
@@ -22,7 +21,6 @@ var _start := Vector2.INF # where the current press began; INF = no press
 var _pressed_ms := 0
 var _aim := -1 # direction the held swipe or the mouse points at
 var _shown := -1
-var _strike := false # Shift + a direction strikes without moving
 var _swiped := false # this press has gone past the swipe distance
 
 
@@ -68,7 +66,8 @@ func _release(at: Vector2) -> void:
 # Where a held swipe or a hovering mouse points; -1 for nowhere.
 func _point(at: Vector2) -> int:
 	if _start == Vector2.INF:
-		return Hex.DIRS.find(view.hex_at(at) - board.hero_at)
+		var h := view.hex_at(at)
+		return _towards(at) if h != board.hero_at and Hex.in_board(h, board.radius) else -1
 	var v := at - _start
 	if v.length() < Data.tunables.swipe_min_px:
 		return -1
@@ -76,24 +75,20 @@ func _point(at: Vector2) -> int:
 	return Hex.dir_from_vector(v, int(Data.tunables.directions), board.steps, view.pointy)
 
 
+# A tap anywhere picks the direction it lies in from the hero, so it works however small the hexes are.
 func _tap(at: Vector2) -> void:
-	var h := view.hex_at(at)
-	if h == board.hero_at or not Hex.in_board(h, board.radius):
-		return
-	var beside := Hex.DIRS.find(h - board.hero_at)
-	if beside >= 0:
-		_choose(beside)
-	else:
-		_choose(Hex.dir_from_vector(at - view.hero_screen_pos(), int(Data.tunables.directions), board.steps, view.pointy))
+	if view.hex_at(at) != board.hero_at:
+		_choose(_towards(at))
+
+
+func _towards(at: Vector2) -> int:
+	return Hex.dir_from_vector(at - view.hero_screen_pos(), int(Data.tunables.directions), board.steps, view.pointy)
 
 
 func _key(event: InputEventKey) -> void:
 	var key := event.physical_keycode
-	_strike = event.shift_pressed
 	if key == KEY_QUOTELEFT:
 		dev_toggled.emit()
-	elif key == KEY_SPACE:
-		hold_chosen.emit(-1)
 	elif ARROWS.has(key):
 		choose_cardinal(ARROWS[key])
 	elif int(Data.tunables.directions) == 4 and LETTERS_4.has(key):
@@ -107,8 +102,4 @@ func choose_cardinal(c: Vector2i) -> void:
 
 
 func _choose(dir: int) -> void:
-	if _strike:
-		hold_chosen.emit(dir)
-	else:
-		direction_chosen.emit(dir)
-	_strike = false
+	direction_chosen.emit(dir)

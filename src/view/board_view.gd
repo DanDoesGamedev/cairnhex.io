@@ -21,6 +21,7 @@ var _hero: HeroView
 var _tween: Tween
 var _marks := Node2D.new()
 var _preview: Array[Dictionary] = []
+var _sfx := Sfx.new()
 var _calm := UrlFlags.prefers_reduced_motion()
 
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_marks.z_index = 2
 	_marks.draw.connect(_draw_marks)
 	add_child(_world)
+	add_child(_sfx)
 	for n: Node2D in [_tiles, _lock, _flash, _hero, _marks]:
 		_world.add_child(n)
 
@@ -80,6 +82,7 @@ func play(events: Array[Dictionary]) -> void:
 	clear_preview()
 	var slide: Array[Dictionary] = []
 	var attacks: Array[Dictionary] = []
+	var volley: Array[Array] = [] # each shot with what it did to its target
 	for i in events.size():
 		var e := events[i]
 		match e.type:
@@ -89,6 +92,16 @@ func play(events: Array[Dictionary]) -> void:
 			"enemy_attack":
 				attacks.append(e)
 				continue
+			"shot":
+				volley.append([e])
+				continue
+			"hurt", "shatter":
+				volley[-1].append(e)
+				continue
+			"kill":
+				if e.by == "shot":
+					volley[-1].append(e)
+				continue
 		# Anything else waits for the slide before it. A recentre is a second slide.
 		if not slide.is_empty():
 			await _play_slide(slide)
@@ -96,20 +109,21 @@ func play(events: Array[Dictionary]) -> void:
 		match e.type:
 			"blocked", "crack":
 				await _play_nudge(e)
-			"bump", "hold":
+			"bump":
 				await _play_strike(e)
 			"pickup":
 				_play_pickup(e)
-			"arrive":
-				_play_arrive(e)
 			"grow": # always last: the rest of the events are the new ring
 				await _play_attacks(attacks)
+				await _play_volley(volley)
 				attacks = []
+				volley = []
 				await _play_grow(events.slice(i + 1))
 				break
 	if not slide.is_empty():
 		await _play_slide(slide)
 	await _play_attacks(attacks)
+	await _play_volley(volley)
 	if _board.hero.hp <= 0:
 		_tween = create_tween()
 		_tween.tween_property(_hero, "modulate:a", 0.0, 0.4)
@@ -185,7 +199,12 @@ func _play_nudge(e: Dictionary) -> void:
 	if e.type == "crack":
 		var row: Dictionary = Data.tables.terrain[e.terrain]
 		_views[e.uid].set_terrain(row.becomes if e.cleared else e.terrain, 0 if e.cleared else 1)
-		Fx.sparks(_world, _px(e.at), Color(Data.art.palette.stone_light))
+		var stone: Dictionary = Data.art.rows[row.art].palette
+		if e.cleared:
+			Fx.shatter(_world, _px(e.at), hex_size, [Color(stone.detail), Color(stone.detail2), Color(stone.cap)])
+			_sfx.play()
+		else:
+			Fx.sparks(_world, _px(e.at), Color(stone.detail))
 	create_tween().tween_property(_flash, "modulate:a", 0.0, Data.tunables.blocked_ms / 500.0)
 	await _lunge(_hero, _px(_board.hero_at), _px(e.at), Callable())
 
@@ -237,33 +256,101 @@ func _play_pickup(e: Dictionary) -> void:
 	Fx.number(_world, _px(e.at) + Vector2(0, -hex_size * 0.6), "+%d" % e.amount, Color(Data.art.palette["heal" if e.op == "heal" else "ui_gold"]))
 
 
-func _play_arrive(e: Dictionary) -> void:
-	var v := _views[e.uid]
-	v.set_occupant(e.occupant)
-	v.token.modulate.a = 0.0
-	v.token.create_tween().tween_property(v.token, "modulate:a", 1.0, 0.3)
+# Every shooter fires at once. A shot that hits nothing flies off the board.
+func _play_volley(volley: Array[Array]) -> void:
+	if volley.is_empty():
+		return
+	_tween = create_tween().set_parallel()
+	for shot in volley:
+		var e: Dictionary = shot[0]
+		var from := _px(e.at)
+		var to := _px(e.to)
+		if e.hit == "":
+			to += _px(Hex.DIRS[_views[e.uid].token.occupant.dir])
+		var t: float = maxf(1.0, from.distance_to(to) / (hex_size * 1.73)) * Data.tunables.shot_ms_per_hex / 1000.0
+		var ball := Node2D.new()
+		ball.position = from
+		ball.z_index = 3
+		ball.draw.connect(_draw_ball.bind(ball))
+		_world.add_child(ball)
+		_tween.tween_property(ball, "position", to, t)
+		if e.hit == "":
+			_tween.tween_property(ball, "modulate:a", 0.0, t * 0.3).set_delay(t * 0.7)
+		_tween.tween_callback(_land_shot.bind(shot, ball)).set_delay(t)
+	await _tween.finished
 
 
-# Redraws at the new size, then zooms out from the old one while the ring fades in.
+func _land_shot(shot: Array, ball: Node2D) -> void:
+	ball.queue_free()
+	var e: Dictionary = shot[0]
+	if e.hit == "":
+		return
+	Fx.sparks(_world, _px(e.to), Color(Data.art.palette.spark))
+	if e.hit == "hero":
+		_hero_hit(e.dealt)
+	for after: Dictionary in shot.slice(1):
+		var v := _views[after.uid]
+		match after.type:
+			"hurt":
+				v.token.set_hp(after.hp)
+				Fx.flash(v.token)
+				Fx.number(_world, _px(after.at) + Vector2(0, -hex_size * 0.5), "-%d" % after.dealt, Color(Data.art.palette.ui_text))
+			"kill":
+				v.drop_token(0.25)
+			"shatter":
+				Fx.shatter(_world, _px(after.at), hex_size, v.token.shard_colors())
+				_sfx.play()
+				v.set_occupant({})
+
+
+func _draw_ball(ball: Node2D) -> void:
+	var p: Dictionary = Data.art.palette
+	var b := TriBatch.new()
+	var r := hex_size * 0.16
+	b.glow_ring(Vector2.ZERO, Vector2(r, r), r, Color(Color(p.blocked), 0.8), 16)
+	b.ellipse(Vector2.ZERO, Vector2(r, r), Color(p.spark), Color.WHITE, 14)
+	b.draw(ball)
+
+
+# Zooms out, then deals the new ring in around the edge, each hex flipping up like a card.
 func _play_grow(ring: Array[Dictionary]) -> void:
 	var before := hex_size
 	show_board(_board)
 	playing = true
-	var t: float = Data.tunables.shift_ms / 1000.0 * 2.0
-	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var cfg: Dictionary = Data.tunables
+	var zoom: float = cfg.grow_zoom_ms / 1000.0
 	scale = Vector2.ONE * before / hex_size
-	_tween.tween_property(self, "scale", Vector2.ONE, t)
-	for e in ring:
-		_views[e.uid].modulate.a = 0.0
-		_tween.tween_property(_views[e.uid], "modulate:a", 1.0, t)
+	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector2.ONE, zoom)
+	for i in ring.size():
+		var v := _views[ring[i].uid]
+		v.modulate.a = 0.0
+		_tween.tween_method(_flip.bind(v, _px(ring[i].at)), 0.0, 1.0, cfg.grow_flip_ms / 1000.0).set_delay(zoom * 0.6 + i * cfg.grow_step_ms / 1000.0)
 	await _tween.finished
+
+
+# open 0 to 1: edge-on and clear to flat and solid, hinged on the side facing the board.
+func _flip(open: float, v: HexView, home: Vector2) -> void:
+	if open >= 1.0:
+		v.transform = Transform2D(0.0, home)
+		v.modulate.a = 1.0
+		return
+	var out := home.angle()
+	var fold := Transform2D(out, Vector2.ZERO) * Transform2D(0.0, Vector2(maxf(open, 0.02), 1.0), 0.0, Vector2.ZERO) * Transform2D(-out, Vector2.ZERO)
+	fold.origin = home - home.normalized() * (1.0 - open) * hex_size * 0.87
+	v.transform = fold
+	v.modulate.a = open * 0.75
 
 
 func _mark_attackers() -> void:
 	for h in _board.cells:
 		var token := _views[_board.cells[h].uid].token
 		if token:
-			token.warning = _board.cells[h].has_enemy() and Hex.distance(h, _board.hero_at) == 1
+			var ctx := {"data": Data.tables}
+			if token.occupant.has("dir"):
+				token.warning = Turn.shot_end(_board, h, token.occupant.dir, ctx) == _board.hero_at
+			else:
+				token.warning = _board.cells[h].has_enemy() and Hex.distance(h, _board.hero_at) == 1
 
 
 func _add_view(uid: int, terrain: String, cracks: int, occupant: Dictionary) -> HexView:
@@ -289,7 +376,7 @@ func _draw_marks() -> void:
 		match e.type:
 			"move":
 				_mark(b, _px(e.from), gold, 0.55)
-			"bump", "hold", "crack", "pickup":
+			"bump", "crack", "pickup":
 				_mark(b, _px(e.at), gold, 1.0)
 				if e.has("dealt"):
 					chips[_px(e.at)] = ["-%d" % e.dealt, Color(p.ui_text)]
@@ -302,9 +389,14 @@ func _draw_marks() -> void:
 			"hero_move":
 				_mark(b, _px(e.to), gold, 1.0)
 			"enemy_attack":
-				if _views.has(e.uid):
-					_mark(b, _views[e.uid].position, Color(p.blocked), 1.0)
+				_mark(b, _views[e.uid].position, Color(p.blocked), 1.0)
 				hurt += e.dealt
+			"shot":
+				b.line(_px(e.at), _px(e.to), 3, Color(Color(p.blocked), 0.85 if e.hit == "hero" else 0.4))
+				if e.hit == "hero":
+					hurt += e.dealt
+				elif e.dealt > 0:
+					chips[_px(e.to)] = ["-%d" % e.dealt, Color(p.ui_text)]
 	b.draw(_marks)
 	for at: Vector2 in chips:
 		Fx.text(_marks, at + Vector2(hex_size * 0.55, -hex_size * 0.3), chips[at][0], 20, chips[at][1])

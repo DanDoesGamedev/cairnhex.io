@@ -1,4 +1,4 @@
-# Flags from the page URL on web (?seed=42) or the command line elsewhere (-- --seed=42).
+# Flags from the page URL (?seed=42), else from the engine arguments (-- --seed=42).
 class_name UrlFlags
 extends RefCounted
 
@@ -9,7 +9,9 @@ static func prefers_reduced_motion() -> bool:
 
 static func read(key: String) -> String:
 	if OS.has_feature("web"):
-		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key))
+		var value := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key))
+		if value != "":
+			return value
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--%s=" % key):
 			return a.trim_prefix("--%s=" % key)

@@ -35,17 +35,19 @@ flowchart LR
 ## 2. Rules (prototype defaults; every number lives in `data/tunables.json`)
 
 ### Turn
-1. Player chooses: **Shift** (one of 4 or 6 directions) or **Hold** (stand still and attack adjacent).
+1. Player picks one of 6 directions. There is no waiting: the board is paused until it slides.
 2. What is on the next hex decides the turn:
-   - **Empty:** the hero steps onto it. Nothing slides.
+   - **Empty:** the hero steps onto it. Nothing slides, unless the whole board is empty.
    - **Enemy:** bump attack. The hero hits; a survivor hits back. If it dies, the hero steps in and the line slides.
    - **Pickup:** the hero takes the effect, steps in and the line slides.
    - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
    - **Board edge:** nothing happens and no turn is used.
 3. Each new hex that slides in adds **+1 threat**. The board gains a ring at the `grow_at` marks, up to radius 5; ring hexes add no threat.
 4. Modifiers trigger (`on_enter`, `on_collide`), then matches (3+ connected same modifier), then cascades, repeated until stable.
-5. Enemies beside the hero attack, except one that was bumped this turn. A red "!" marks who attacks next turn. They only move when their hex slides.
-6. If fewer than `min_filled` of the hexes hold something, one enemy or pickup arrives at the rim.
+5. If the board slid, every enemy that was already on it acts once. A red "!" marks who will hit the hero on the next slide. They only move when their hex slides.
+   - **Melee:** attacks if beside the hero.
+   - **Shooter:** always fires along the way it faces. The shot stops at the first hero, enemy, item or mountain, and harms it. Nobody aims at items on purpose.
+6. Items have HP. One that runs out shatters and its effect is lost.
 7. Status ticks (poison, burn). Death check.
 
 ### Movement models (`line_shift` chosen in #20; `slide_all` stays as a dev option)
@@ -53,7 +55,7 @@ flowchart LR
 - **B · `line_shift`:** hero moves one hex; only the line the hero moved along shifts; front hex drops off, new hex enters at the back (original GDD).
 
 ### Events (what a turn returns)
-`Turn.resolve(board, action, ctx)` changes the board and returns a list of events. Views animate them; tests assert on them.
+`Turn.resolve(board, dir, ctx)` changes the board and returns a list of events. Views animate them; tests assert on them.
 
 | Event | Fields |
 |---|---|
@@ -61,11 +63,12 @@ flowchart LR
 | `move` | `uid`, `from`, `to` |
 | `step` | `dir`; a move onto empty ground, followed by `hero_move` |
 | `spawn` | `uid`, `at`, `offset` (slide direction), `terrain`, `occupant` |
-| `arrive` | `uid`, `at`, `occupant`: something wandered in at the rim |
 | `grow` | `radius`; always last, followed by a `spawn` per ring hex |
-| `bump`, `hold` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left) |
-| `wait` | Hold with nobody to hit |
-| `kill` | `uid`, `at`, `enemy` |
+| `bump` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left) |
+| `kill` | `uid`, `at`, `enemy`, `by` (`hero` or `shot`) |
+| `shot` | `uid`, `at`, `to`, `enemy`, `hit` (`hero`, `enemy`, `pickup`, `terrain` or empty), `target` (uid), `dealt` |
+| `hurt` | `uid`, `at`, `dealt`, `hp` (left): harm to an enemy or item from anything but the hero |
+| `shatter` | `uid`, `at`, `pickup` |
 | `pickup` | `uid`, `at`, `pickup`, `op`, `amount` |
 | `crack` | `uid`, `at`, `dir`, `terrain`, `cleared` |
 | `enemy_attack` | `uid`, `at`, `enemy`, `dealt` |
@@ -89,16 +92,17 @@ The sim reads rows; it never hard-codes them.
 | File | One row is | Key fields |
 |---|---|---|
 | `data/tunables.json` | one feel constant | see table below |
-| `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `hits`, `becomes`, `art` |
-| `data/pickups.json` | something to walk onto | `id`, `name`, `min_threat`, `weight`, `effect{op,amount,stat}`, `art` |
+| `data/terrain.json` | a hex terrain | `id`, `name`, `blocks`, `hits`, `becomes`, `enemy_mult`, `art` |
+| `data/pickups.json` | something to walk onto | `id`, `name`, `hp`, `min_threat`, `weight`, `effect{op,amount,stat}`, `art` |
 | `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
-| `data/enemies.json` | an enemy | `id`, `hp`, `atk`, `armor`, `min_threat`, `weight`, `art` |
+| `data/enemies.json` | an enemy | `id`, `attack` (`melee` or `shot`), `hp`, `atk`, `armor`, `min_threat`, `weight`, `terrain{id: weight multiplier}`, `art` |
+| `data/difficulties.json` | a difficulty | `id`, `name`, `enemy_mult` |
 | `data/heroes.json` | a hero | `id`, `hp`, `atk`, `energy`, `passive`, `skills` |
 | `data/strings.json` | player-facing text | key: text |
 | `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
 | `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
 | `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
-| `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `occupants{none,enemy,pickup}` |
+| `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `enemy_chance`, `enemy_share` (share of hexes that should hold an enemy), `pickup_chance` |
 | `data/threat.json` | a breakpoint | `at`, `effects[]` |
 | `art/art.json` | a code-art painter row | `id`, `painter`, `palette`, `params`, optional `file` override |
 
@@ -106,6 +110,14 @@ The sim reads rows; it never hard-codes them.
 { "id": "poison", "name": "Poison", "triggers": { "on_enter": true, "on_collide": true, "on_match": true },
   "effect": { "op": "apply_status", "status": "poison", "stacks": 3, "max": 10 }, "art": "mod_poison" }
 ```
+
+### What slides in
+
+Enemy chance for a new hex = `enemy_chance` for the current threat × terrain × difficulty × crowd.
+
+- **Crowd** = enemies this board size should hold (`enemy_share` × hexes) ÷ enemies on it now, kept between `crowd_min` and `crowd_max`. An emptier board fills faster.
+- **Which enemy:** `weight` × its multiplier for that terrain, from rows whose `min_threat` has been reached.
+- Nothing ever appears on a hex that is already on the board.
 
 ### Tunables (`data/tunables.json`), starting values
 
@@ -118,8 +130,11 @@ The sim reads rows; it never hard-codes them.
 | `board_radius` | board size at the start of a run (radius 2 = 19 hexes) | 2 |
 | `grow_at` | threat at which each radius grows by one | 2: 12, 3: 30, 4: 60 |
 | `safe_spawn_radius` | enemies never appear this close to the hero | 1 |
-| `min_filled` | share of hexes that should hold something | 0.2 |
-| `hold_mult` | Hold damage as a multiple of attack | 1.0 |
+| `enemies_act_on` | enemies act when the board `slide`s, or on every `move` | `slide` |
+| `crowd_min`, `crowd_max` | limits of the crowd factor | 0.25, 3 |
+| `difficulty` | row in `data/difficulties.json` | `normal` |
+| `grow_zoom_ms`, `grow_step_ms`, `grow_flip_ms` | growth: zoom out, gap between hexes, one flip | 350, 20, 200 |
+| `shot_ms_per_hex` | shot speed | 45 |
 | `preview_enabled`, `preview_ms` | show the turn while a swipe is held this long | on, 180 |
 | `shift_ms` | slide tween time | 200 |
 | `threat_per_hex` | threat per generated hex | 1 |
@@ -140,7 +155,7 @@ flowchart LR
   P --> S[Pause / Settings]
 ```
 
-Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board (about 420 px tall) → event strip (last log line, tap to expand) → action bar (Hold/Attack, skills) → bottom sheets (Inventory, Stash, Log). Desktop landscape: the same nodes re-anchored into left/right panels, as in the mockups.
+Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board (about 420 px tall) → event strip (last log line, tap to expand) → action bar (skills, from the MVP) → bottom sheets (Inventory, Stash, Log). Desktop landscape: the same nodes re-anchored into left/right panels, as in the mockups.
 
 ## 5. MVP (first build)
 

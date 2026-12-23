@@ -1,7 +1,7 @@
 [
-  { "id": "floor",    "name": "Clearing", "blocks": false, "art": "terrain_floor" },
-  { "id": "forest",   "name": "Forest",   "blocks": false, "art": "terrain_forest" },
-  { "id": "rock",     "name": "Boulders", "blocks": false, "art": "terrain_rock" },
-  { "id": "water",    "name": "Pool",     "blocks": false, "art": "terrain_water" },
-  { "id": "mountain", "name": "Mountain", "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain" }
+  { "id": "floor",    "name": "Clearing", "enemy_mult": 0.8, "blocks": false, "art": "terrain_floor" },
+  { "id": "forest",   "name": "Forest",   "enemy_mult": 1.2, "blocks": false, "art": "terrain_forest" },
+  { "id": "rock",     "name": "Boulders", "enemy_mult": 1.2, "blocks": false, "art": "terrain_rock" },
+  { "id": "water",    "name": "Pool",     "enemy_mult": 1.0, "blocks": false, "art": "terrain_water" },
+  { "id": "mountain", "name": "Mountain", "enemy_mult": 0, "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain" }
 ]

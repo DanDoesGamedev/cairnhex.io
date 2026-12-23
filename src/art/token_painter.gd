@@ -41,8 +41,9 @@ static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
-# Enemies and pickups: params.shape picks the figure, the palette row colours it.
-static func draw_figure(ci: CanvasItem, size: float, row: Dictionary) -> void:
+# Enemies and pickups: params.shape picks the figure, the palette row colours it. `angle` is where a
+# shooter fires.
+static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0.0) -> void:
 	var p: Dictionary = row.palette
 	var b := TriBatch.new()
 	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
@@ -50,6 +51,7 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary) -> void:
 		"skeleton": _skeleton(b, t, size, p)
 		"brute": _brute(b, t, size, p)
 		"crawler": _crawler(b, t, size, p)
+		"spitter": _spitter(b, size, angle, p)
 		"herbs": _herbs(b, t, size, p)
 		"whetstone": _whetstone(b, t, size, p)
 	b.draw(ci)
@@ -118,6 +120,33 @@ static func _crawler(b: TriBatch, t: Transform2D, size: float, p: Dictionary) ->
 	b.line(t * Vector2(0, -0.2), t * Vector2(0, 0.12), size * 0.035, Color(p.outline))
 	for x: float in [-0.1, 0.1]:
 		b.ellipse(t * Vector2(x, 0.17), Vector2(0.045, 0.045) * size, Color(p.eyes), Color(p.eyes), 8)
+
+
+# An arrowhead on the side a shooter fires. Drawn last so the hp bar can't cover it.
+static func draw_aim(ci: CanvasItem, size: float, row: Dictionary, angle: float) -> void:
+	var b := TriBatch.new()
+	var t := Transform2D(angle, Vector2(size, size), 0.0, Vector2(0, -0.06) * size)
+	var head := t * PackedVector2Array([Vector2(1.0, 0), Vector2(0.76, 0.18), Vector2(0.76, -0.18)])
+	b.polyline(head, size * 0.1, Color(row.palette.outline), true)
+	b.poly(head, Color(row.palette.blade))
+	b.draw(ci)
+
+
+# A round pod with one eye and a wide muzzle that points along its line of fire.
+static func _spitter(b: TriBatch, size: float, angle: float, p: Dictionary) -> void:
+	var c := Vector2(0, -0.06) * size
+	var t := Transform2D(angle, Vector2(size, size), 0.0, c)
+	var muzzle := t * PackedVector2Array([Vector2(0.1, -0.15), Vector2(0.56, -0.23), Vector2(0.56, 0.23), Vector2(0.1, 0.15)])
+	for x: float in [-0.24, 0.0, 0.24]: # stubby feet
+		b.line(Vector2(x, 0.2) * size, Vector2(x * 1.3, 0.42) * size, size * 0.17, Color(p.outline))
+		b.line(Vector2(x, 0.2) * size, Vector2(x * 1.3, 0.39) * size, size * 0.08, Color(p.body))
+	b.polyline(muzzle, size * 0.12, Color(p.outline), true)
+	b.ellipse(c, Vector2(0.4, 0.38) * size, Color(p.outline), Color(p.outline), 24)
+	b.poly(muzzle, Color(p.body))
+	b.ellipse(c, Vector2(0.34, 0.32) * size, Color(p.body), Color(p.light), 24)
+	b.line(t * Vector2(0.57, -0.17), t * Vector2(0.57, 0.17), size * 0.1, Color(p.blade)) # lip
+	b.ellipse(c + Vector2(0, -0.1) * size, Vector2(0.12, 0.12) * size, Color(p.outline), Color(p.outline), 14)
+	b.ellipse(c + Vector2(0, -0.1) * size, Vector2(0.075, 0.075) * size, Color(p.eyes), Color(p.eyes), 12)
 
 
 static func _herbs(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:

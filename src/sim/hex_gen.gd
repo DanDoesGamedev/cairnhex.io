@@ -6,45 +6,42 @@ extends RefCounted
 static func make_cell(board: Board, at: Vector2i, ctx: Dictionary) -> Cell:
 	var table := _table(ctx.data.spawn, board.threat)
 	var cell := board.new_cell(_pick(table.weights, ctx.rng.stream("spawn")))
-	var kind := _pick(table.occupants, ctx.rng.stream("occupant"))
-	if kind != "none" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
-		cell.occupant = make_occupant(kind, board.threat, ctx)
+	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
+	var roll := rng.randf()
+	var enemy := enemy_chance(board, cell.terrain, ctx)
+	var kind := "enemy" if roll < enemy else "pickup" if roll < enemy + table.pickup_chance else ""
+	if kind != "" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
+		cell.occupant = _make_occupant(kind, cell.terrain, board.threat, ctx)
 	board.threat += int(ctx.tunables.threat_per_hex)
 	return cell
 
 
-static func make_occupant(kind: String, threat: int, ctx: Dictionary) -> Dictionary:
+# Base chance for the current threat, scaled by terrain, difficulty and how crowded the board is.
+# "Crowded" compares the enemies on the board with the share this board size should hold, so an
+# emptier board fills faster.
+static func enemy_chance(board: Board, terrain: String, ctx: Dictionary) -> float:
+	var table := _table(ctx.data.spawn, board.threat)
+	var enemies := 0
+	for h in board.cells:
+		if board.cells[h].has_enemy():
+			enemies += 1
+	var hexes := 3 * board.radius * (board.radius + 1) + 1
+	var crowd := clampf(hexes * table.enemy_share / maxf(enemies, 0.5), ctx.tunables.crowd_min, ctx.tunables.crowd_max)
+	return table.enemy_chance * ctx.data.terrain[terrain].enemy_mult * ctx.data.difficulties[ctx.tunables.difficulty].enemy_mult * crowd
+
+
+static func _make_occupant(kind: String, terrain: String, threat: int, ctx: Dictionary) -> Dictionary:
 	var rows: Dictionary = ctx.data.enemies if kind == "enemy" else ctx.data.pickups
 	var weights := {}
 	for row: Dictionary in rows.values():
 		if row.min_threat <= threat:
-			weights[row.id] = row.weight
-	var id := _pick(weights, ctx.rng.stream("occupant"))
-	return {"kind": kind, "id": id, "hp": int(rows[id].hp)} if kind == "enemy" else {"kind": kind, "id": id}
-
-
-# Something wanders in at the rim when the board runs low, so there is always a way to go on:
-# only kills and pickups bring in new hexes. Returns the event, or {} if nothing came.
-static func top_up(board: Board, ctx: Dictionary) -> Dictionary:
-	var filled := 0
-	var rim: Array[Vector2i] = []
-	var inside: Array[Vector2i] = []
-	for h in board.cells:
-		var c := board.cells[h]
-		if not c.occupant.is_empty():
-			filled += 1
-		elif not c.blocks(ctx.data) and _is_safe(board, h, "enemy", ctx):
-			(rim if Hex.distance(h, Vector2i.ZERO) == board.radius else inside).append(h)
-	var free := rim if not rim.is_empty() else inside
-	if filled >= ceili(board.cells.size() * ctx.tunables.min_filled) or free.is_empty():
-		return {}
+			weights[row.id] = row.weight * row.get("terrain", {}).get(terrain, 1.0)
 	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
-	var at := free[rng.randi() % free.size()]
-	var kinds: Dictionary = _table(ctx.data.spawn, board.threat).occupants.duplicate()
-	kinds.erase("none")
-	var cell := board.cells[at]
-	cell.occupant = make_occupant(_pick(kinds, rng), board.threat, ctx)
-	return {"type": "arrive", "uid": cell.uid, "at": at, "occupant": cell.occupant.duplicate()}
+	var id := _pick(weights, rng)
+	var what := {"kind": kind, "id": id, "hp": int(rows[id].hp)}
+	if rows[id].get("attack") == "shot":
+		what.dir = rng.randi() % 6
+	return what
 
 
 # Enemies never appear next to the hero.

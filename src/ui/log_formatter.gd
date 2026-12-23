@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["step", "shift", "move", "spawn", "despawn", "hero_move", "recentre", "threat"]
+const SILENT := ["step", "shift", "move", "spawn", "despawn", "hero_move", "recentre", "threat", "hurt"]
 
 
 # "" when nothing worth telling happened.
@@ -18,7 +18,7 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 			continue
 		var key: String = e.type
 		match key:
-			"bump", "hold":
+			"bump":
 				if e.hp == 0:
 					continue # the kill line says it
 			"enemy_attack":
@@ -26,6 +26,13 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 					continue
 				if hits.size() > 1:
 					key = "enemy_attack_many"
+			"shot":
+				if e.hit != "hero":
+					continue
+				key = "shot_hero"
+			"kill":
+				if e.by == "shot":
+					key = "kill_shot"
 			"crack":
 				if e.cleared:
 					key = "crack_cleared"

@@ -3,11 +3,12 @@ class_name DataLoader
 extends RefCounted
 
 const REQUIRED := {
-	"terrain": ["id", "name", "blocks", "art"],
-	"spawn": ["threat_min", "weights", "occupants"],
+	"terrain": ["id", "name", "blocks", "enemy_mult", "art"],
+	"spawn": ["threat_min", "weights", "enemy_chance", "enemy_share", "pickup_chance"],
 	"heroes": ["id", "name", "hp", "atk", "armor", "art"],
-	"enemies": ["id", "name", "hp", "atk", "armor", "min_threat", "weight", "art"],
-	"pickups": ["id", "name", "min_threat", "weight", "effect", "art"],
+	"enemies": ["id", "name", "attack", "hp", "atk", "armor", "min_threat", "weight", "terrain", "art"],
+	"difficulties": ["id", "name", "enemy_mult"],
+	"pickups": ["id", "name", "hp", "min_threat", "weight", "effect", "art"],
 	"dev_actions": ["id", "label", "type"],
 }
 const ART_REQUIRED := ["id", "painter", "palette", "params"]

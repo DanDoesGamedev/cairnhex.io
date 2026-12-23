@@ -1,46 +1,39 @@
-# Resolves one player action into a list of events. Views animate the events; tests assert on them.
-# Actions: {type: "shift", dir} or {type: "hold", dir}, where dir -1 lets Hold pick the target.
-# Order: player action, threat, enemies beside the hero attack, arrivals, board growth.
+# Resolves one move into a list of events. Views animate the events; tests assert on them.
+# The board is paused between slides: enemies act only when it slides (tunable enemies_act_on).
+# Order: the move, threat, enemies act, board growth.
 class_name Turn
 extends RefCounted
 
 const PICKUP_OPS := ["heal", "stat"]
 
 
-static func resolve(board: Board, action: Dictionary, ctx: Dictionary) -> Array[Dictionary]:
+static func resolve(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
 	var ev: Array[Dictionary] = []
 	if board.hero.hp <= 0:
 		return ev
 	var threat_before := board.threat
-	if action.type == "hold":
-		_hold(board, action.dir, ctx, ev)
-	else:
-		_shift(board, action.dir, ctx, ev)
-		if ev[0].type == "blocked":
-			return ev
+	_move(board, dir, ctx, ev)
+	if ev[0].type == "blocked":
+		return ev
 	board.turn += 1
 	if board.threat != threat_before:
 		ev.append({"type": "threat", "delta": board.threat - threat_before, "total": board.threat})
-	# An enemy that was bumped has already hit back this turn.
-	_enemy_phase(board, ev[0].uid if ev[0].type == "bump" else -1, ctx, ev)
-	if board.hero.hp <= 0:
-		return ev
-	var arrival := HexGen.top_up(board, ctx)
-	if not arrival.is_empty():
-		ev.append(arrival)
-	_grow(board, ctx, ev)
+	if board.hero.hp > 0 and (ctx.tunables.enemies_act_on == "move" or ev.any(func(e: Dictionary) -> bool: return e.type == "shift")):
+		_enemies_act(board, ctx, ev)
+	if board.hero.hp > 0:
+		_grow(board, ctx, ev)
 	return ev
 
 
-# What an action would do, worked out on a copy. New hexes and arrivals in it are the real ones,
-# so callers must not show them.
-static func preview(board: Board, action: Dictionary, ctx: Dictionary) -> Array[Dictionary]:
+# What a move would do, worked out on a copy. New hexes in it are the real ones, so callers
+# must not show them.
+static func preview(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
 	var copy := ctx.duplicate()
 	copy.rng = ctx.rng.copy()
-	return resolve(Board.from_snapshot(board.snapshot()), action, copy)
+	return resolve(Board.from_snapshot(board.snapshot()), dir, copy)
 
 
-static func _shift(board: Board, dir: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+static func _move(board: Board, dir: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	var steps_through: bool = ctx.tunables.movement_model == "line_shift"
 	var at := MoveLineShift.target(board, dir) if steps_through else MoveSlideAll.target(dir, ctx)
 	if not Hex.in_board(at, board.radius):
@@ -52,14 +45,14 @@ static func _shift(board: Board, dir: int, ctx: Dictionary, ev: Array[Dictionary
 		return
 	var was_empty := cell.occupant.is_empty()
 	if cell.has_enemy():
-		if not _strike(board, "bump", dir, at, 1.0, ctx, ev):
+		if not _strike(board, dir, at, ctx, ev):
 			return
 	elif not was_empty:
 		_take(board, cell, at, ctx, ev)
 	board.steps += Hex.DIRS[dir]
 	if not steps_through:
 		ev.append_array(MoveSlideAll.slide(board, dir, ctx))
-	elif was_empty and ctx.tunables.slide_on == "occupied":
+	elif was_empty and ctx.tunables.slide_on == "occupied" and not board.is_empty():
 		ev.append({"type": "step", "dir": dir})
 		ev.append({"type": "hero_move", "from": board.hero_at, "to": at})
 		board.hero_at = at
@@ -81,36 +74,20 @@ static func _hit_terrain(cell: Cell, at: Vector2i, dir: int, ctx: Dictionary, ev
 		cell.cracks = 0
 
 
-# Stand still and hit one enemy beside the hero: the chosen one, or the weakest.
-static func _hold(board: Board, dir: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
-	if dir < 0:
-		var lowest := INF
-		for d: int in [0, 5, 4, 3, 2, 1]: # clockwise from E, so ties are predictable
-			var c: Cell = board.cells.get(Hex.neighbor(board.hero_at, d))
-			if c and c.has_enemy() and c.occupant.hp < lowest:
-				lowest = c.occupant.hp
-				dir = d
-	var at := Hex.neighbor(board.hero_at, dir) if dir >= 0 else board.hero_at
-	if board.cells.has(at) and board.cells[at].has_enemy():
-		_strike(board, "hold", dir, at, ctx.tunables.hold_mult, ctx, ev)
-	else:
-		ev.append({"type": "wait"})
-
-
-# The hero hits an enemy. A bumped survivor hits back at once. Returns true if it died.
-static func _strike(board: Board, type: String, dir: int, at: Vector2i, mult: float, ctx: Dictionary, ev: Array[Dictionary]) -> bool:
+# The hero hits an enemy, and a survivor hits back at once. Returns true if it died.
+static func _strike(board: Board, dir: int, at: Vector2i, ctx: Dictionary, ev: Array[Dictionary]) -> bool:
 	var cell := board.cells[at]
 	var foe := cell.occupant
 	var row: Dictionary = ctx.data.enemies[foe.id]
-	var dealt := Combat.damage(board.hero.atk, row.armor, mult)
+	var dealt := Combat.damage(board.hero.atk, row.armor)
 	foe.hp = maxi(0, foe.hp - dealt)
 	var killed: bool = foe.hp == 0
-	var taken := 0 if killed or type == "hold" else Combat.damage(row.atk, board.hero.armor)
-	ev.append({"type": type, "dir": dir, "uid": cell.uid, "at": at, "enemy": foe.id, "dealt": dealt, "taken": taken, "hp": foe.hp})
+	var taken := 0 if killed else Combat.damage(row.atk, board.hero.armor)
+	ev.append({"type": "bump", "dir": dir, "uid": cell.uid, "at": at, "enemy": foe.id, "dealt": dealt, "taken": taken, "hp": foe.hp})
 	if killed:
 		cell.occupant = {}
 		board.hero.kills += 1
-		ev.append({"type": "kill", "uid": cell.uid, "at": at, "enemy": foe.id})
+		ev.append({"type": "kill", "uid": cell.uid, "at": at, "enemy": foe.id, "by": "hero"})
 	_hurt(board, taken, foe.id, ev)
 	return killed
 
@@ -128,15 +105,69 @@ static func _take(board: Board, cell: Cell, at: Vector2i, ctx: Dictionary, ev: A
 	ev.append({"type": "pickup", "uid": cell.uid, "at": at, "pickup": id, "op": effect.op, "amount": amount})
 
 
-static func _enemy_phase(board: Board, bumped: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
-	for dir in 6:
-		var at := Hex.neighbor(board.hero_at, dir)
-		var cell: Cell = board.cells.get(at)
-		if board.hero.hp <= 0 or cell == null or not cell.has_enemy() or cell.uid == bumped:
+# Every enemy that was already on the board acts once: melee beside the hero, shooters always.
+static func _enemies_act(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+	var fresh := {}
+	for e in ev:
+		if e.type == "spawn":
+			fresh[e.uid] = true
+	for at in Hex.all_in_radius(board.radius):
+		var cell := board.cells[at]
+		if board.hero.hp <= 0 or not cell.has_enemy() or fresh.has(cell.uid):
 			continue
-		var dealt := Combat.damage(ctx.data.enemies[cell.occupant.id].atk, board.hero.armor)
-		ev.append({"type": "enemy_attack", "uid": cell.uid, "at": at, "enemy": cell.occupant.id, "dealt": dealt})
-		_hurt(board, dealt, cell.occupant.id, ev)
+		var row: Dictionary = ctx.data.enemies[cell.occupant.id]
+		if row.attack == "shot":
+			_shoot(board, at, row, ctx, ev)
+		elif Hex.distance(at, board.hero_at) == 1:
+			var dealt := Combat.damage(row.atk, board.hero.armor)
+			ev.append({"type": "enemy_attack", "uid": cell.uid, "at": at, "enemy": row.id, "dealt": dealt})
+			_hurt(board, dealt, row.id, ev)
+
+
+# The first hex along dir that stops a shot, or the last hex on the board if nothing does.
+static func shot_end(board: Board, from: Vector2i, dir: int, ctx: Dictionary) -> Vector2i:
+	var at := from
+	while Hex.in_board(Hex.neighbor(at, dir), board.radius):
+		at = Hex.neighbor(at, dir)
+		if at == board.hero_at or not board.cells[at].occupant.is_empty() or board.cells[at].blocks(ctx.data):
+			break
+	return at
+
+
+# Shots fly straight and hit whatever comes first: hero, enemy, item or mountain. Nobody aims.
+static func _shoot(board: Board, from: Vector2i, row: Dictionary, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+	var shooter := board.cells[from]
+	var at := shot_end(board, from, shooter.occupant.dir, ctx)
+	var shot := {"type": "shot", "uid": shooter.uid, "at": from, "to": at, "enemy": row.id, "hit": "", "target": -1, "dealt": 0}
+	ev.append(shot)
+	if at == from:
+		return
+	var cell := board.cells[at]
+	if at == board.hero_at:
+		shot.hit = "hero"
+		shot.dealt = Combat.damage(row.atk, board.hero.armor)
+		_hurt(board, shot.dealt, row.id, ev)
+	elif not cell.occupant.is_empty():
+		shot.hit = cell.occupant.kind
+		shot.target = cell.uid
+		shot.dealt = damage_occupant(cell, at, row.atk, ctx, ev)
+	elif cell.blocks(ctx.data):
+		shot.hit = "terrain"
+
+
+# Harm from anything but the hero's own blow. Works on enemies and items alike; an item that
+# runs out of hp shatters and its effect is lost.
+static func damage_occupant(cell: Cell, at: Vector2i, atk: float, ctx: Dictionary, ev: Array[Dictionary]) -> int:
+	var what := cell.occupant
+	var enemy := cell.has_enemy()
+	var dealt := Combat.damage(atk, ctx.data.enemies[what.id].armor if enemy else 0)
+	what.hp = maxi(0, what.hp - dealt)
+	ev.append({"type": "hurt", "uid": cell.uid, "at": at, "dealt": dealt, "hp": what.hp})
+	if what.hp == 0:
+		cell.occupant = {}
+		ev.append({"type": "kill", "uid": cell.uid, "at": at, "enemy": what.id, "by": "shot"} if enemy
+				else {"type": "shatter", "uid": cell.uid, "at": at, "pickup": what.id})
+	return dealt
 
 
 static func _hurt(board: Board, amount: int, by: String, ev: Array[Dictionary]) -> void:

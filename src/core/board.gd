@@ -30,6 +30,14 @@ func new_cell(terrain: String) -> Cell:
 	return c
 
 
+# Nobody and nothing on it but the hero.
+func is_empty() -> bool:
+	for h in cells:
+		if not cells[h].occupant.is_empty():
+			return false
+	return true
+
+
 func snapshot() -> Dictionary:
 	var cs := {}
 	for h in cells:
