@@ -1,9 +1,12 @@
 # Turns swipes, taps and keys into one signal: direction_chosen(dir).
-# Touch arrives as emulated mouse events, so phones and desktop share one path.
+# Touch arrives as emulated mouse events, so phones and desktop share one path, except that a tap
+# moves and a click selects (a double click moves). Holding still on anything inspects it.
 class_name DirInput
 extends Node
 
 signal direction_chosen(dir: int)
+signal inspected(at: Vector2) # a point over the board
+signal preview_changed(dir: int) # -1: nothing to preview
 signal dev_toggled
 
 # Letter keys as laid out on the keyboard: QWE over ASD mirrors the six hexes around the hero.
@@ -16,45 +19,127 @@ const LETTERS_4 := { KEY_W: Vector2i.UP, KEY_S: Vector2i.DOWN, KEY_A: Vector2i.L
 
 var board: Board
 var view: BoardView
+var tips: Tips
+var ring: HoldRing: # the long-press gauge
+	set(v):
+		ring = v
+		ring.filled.connect(_on_held)
 var _start := Vector2.INF # where the current press began; INF = no press
+var _pressed_ms := 0
+var _aim := -1 # direction the held swipe or the mouse points at
+var _shown := -1
+var _swiped := false # this press has gone past the swipe distance
+var _touch := false
+var _double := false
+var _on: Control # the display element this press started on
+
+
+func _process(_delta: float) -> void:
+	var held := _start != Vector2.INF
+	if held and Time.get_ticks_msec() - _pressed_ms < Data.tunables.preview_ms:
+		return # a quick swipe shouldn't flash a preview
+	if _aim != _shown:
+		_shown = _aim
+		preview_changed.emit(_aim)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed and event.index > 0:
-		_start = Vector2.INF # a second finger cancels the swipe
+		_drop() # a second finger cancels the swipe
 		if event.index == 2:
 			dev_toggled.emit()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_start = event.position
+			_pressed_ms = Time.get_ticks_msec()
+			_swiped = false
+			_touch = event.device == InputEvent.DEVICE_ID_EMULATION
+			_double = event.double_click
+			_on = tips.at(event.position)
+			tips.hide_tip()
+			_begin_hold(event.position)
 		elif _start != Vector2.INF:
-			_release(event.position)
-			_start = Vector2.INF
+			var from := _start
+			_drop()
+			_release(from, event.position)
+	elif event is InputEventMouseMotion:
+		if _start == Vector2.INF:
+			_on = tips.at(event.position)
+			tips.show_for(_on)
+		elif event.position.distance_to(_start) > Data.tunables.tap_max_px:
+			ring.release()
+		_aim = _point(event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		_key(event.physical_keycode)
+		_key(event)
 
 
-func _release(at: Vector2) -> void:
+func _drop() -> void:
+	_start = Vector2.INF
+	_aim = -1
+	ring.release()
+
+
+# Only on something that can be inspected. The ring stays smaller than what it is on.
+func _begin_hold(at: Vector2) -> void:
+	if _on:
+		if not _on.get_meta("tip").is_empty():
+			var r := _on.get_global_rect()
+			ring.begin(r.get_center(), clampf(minf(r.size.x, r.size.y) * 0.42, 9.0, 30.0))
+	elif Hex.in_board(view.hex_at(at), board.radius):
+		ring.begin(view.screen_pos(view.hex_at(at)), view.hex_size * 0.6)
+
+
+func _on_held() -> void:
+	var at := _start
+	_drop()
+	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
+	if _on:
+		tips.open(_on)
+	else:
+		inspected.emit(at)
+
+
+func _release(from: Vector2, at: Vector2) -> void:
 	var t: Dictionary = Data.tunables
-	var v := at - _start
+	var v := at - from
 	if v.length() >= t.swipe_min_px:
 		_choose(Hex.dir_from_vector(v, int(t.directions), board.steps, view.pointy))
-	elif v.length() <= t.tap_max_px:
-		_tap(at)
+	elif v.length() <= t.tap_max_px and not _swiped: # dragging back to the start cancels
+		if _on:
+			if _double:
+				tips.open(_on)
+			else:
+				tips.show_for(_on)
+		elif _touch or _double:
+			_tap(at)
+		else:
+			inspected.emit(at)
 
 
+# Where a held swipe or a hovering mouse points; -1 for nowhere.
+func _point(at: Vector2) -> int:
+	if _start == Vector2.INF:
+		var h := view.hex_at(at)
+		return _towards(at) if _on == null and h != board.hero_at and Hex.in_board(h, board.radius) else -1
+	var v := at - _start
+	if v.length() < Data.tunables.swipe_min_px:
+		return -1
+	_swiped = true
+	return Hex.dir_from_vector(v, int(Data.tunables.directions), board.steps, view.pointy)
+
+
+# A tap or double click anywhere picks the direction it lies in from the hero, so it works however small the hexes are.
 func _tap(at: Vector2) -> void:
-	var h := view.hex_at(at)
-	if h == board.hero_at or not Hex.in_board(h, board.radius):
-		return
-	var beside := Hex.DIRS.find(h - board.hero_at)
-	if beside >= 0:
-		_choose(beside)
-	else:
-		_choose(Hex.dir_from_vector(at - view.hero_screen_pos(), int(Data.tunables.directions), board.steps, view.pointy))
+	if view.hex_at(at) != board.hero_at:
+		_choose(_towards(at))
 
 
-func _key(key: int) -> void:
+func _towards(at: Vector2) -> int:
+	return Hex.dir_from_vector(at - view.screen_pos(board.hero_at), int(Data.tunables.directions), board.steps, view.pointy)
+
+
+func _key(event: InputEventKey) -> void:
+	var key := event.physical_keycode
 	if key == KEY_QUOTELEFT:
 		dev_toggled.emit()
 	elif ARROWS.has(key):

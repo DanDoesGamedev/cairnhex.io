@@ -3,19 +3,60 @@ class_name HexGen
 extends RefCounted
 
 
-static func make_cell(board: Board, ctx: Dictionary) -> Cell:
-	var cell := board.new_cell(_pick(_weights(ctx.data.spawn, board.threat), ctx.rng.stream("spawn")))
-	board.threat += int(ctx.tunables.threat_per_hex)
+static func make_cell(board: Board, at: Vector2i, ctx: Dictionary) -> Cell:
+	var table := _table(ctx.data.spawn, board.threat)
+	var cell := board.new_cell(_pick(table.weights, ctx.rng.stream("spawn")))
+	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
+	var roll := rng.randf()
+	var enemy := enemy_chance(board, cell.terrain, ctx)
+	var kind := "enemy" if roll < enemy else "pickup" if roll < enemy + table.pickup_chance else ""
+	if kind != "" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
+		cell.occupant = _make_occupant(kind, cell.terrain, board.threat, ctx)
 	return cell
 
 
+# Base chance for the current threat, scaled by terrain, difficulty and how crowded the board is.
+# "Crowded" compares the enemies on the board with the share this board size should hold, so an
+# emptier board fills faster.
+static func enemy_chance(board: Board, terrain: String, ctx: Dictionary) -> float:
+	var table := _table(ctx.data.spawn, board.threat)
+	var enemies := 0
+	for h in board.cells:
+		if board.cells[h].has_enemy():
+			enemies += 1
+	var hexes := 3 * board.radius * (board.radius + 1) + 1
+	var crowd := clampf(hexes * table.enemy_share / maxf(enemies, 0.5), ctx.tunables.crowd_min, ctx.tunables.crowd_max)
+	return table.enemy_chance * ctx.data.terrain[terrain].enemy_mult * ctx.data.difficulties[ctx.tunables.difficulty].enemy_mult * crowd
+
+
+static func _make_occupant(kind: String, terrain: String, threat: int, ctx: Dictionary) -> Dictionary:
+	var rows: Dictionary = ctx.data.enemies if kind == "enemy" else ctx.data.pickups
+	var weights := {}
+	for row: Dictionary in rows.values():
+		if row.min_threat <= threat:
+			weights[row.id] = row.weight * row.get("terrain", {}).get(terrain, 1.0)
+	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
+	var id := _pick(weights, rng)
+	if kind == "pickup":
+		return {"kind": kind, "id": id, "hp": int(rows[id].hp)}
+	var what := Stats.new_unit(kind, rows[id], threat / int(ctx.tunables.enemy_level_every))
+	if rows[id].traits.has("ranged"):
+		what.dir = rng.randi() % 6
+	return what
+
+
+# Enemies never appear next to the hero.
+static func _is_safe(board: Board, at: Vector2i, kind: String, ctx: Dictionary) -> bool:
+	return at != board.hero_at and (kind != "enemy" or Hex.distance(at, board.hero_at) > ctx.tunables.safe_spawn_radius)
+
+
 # The row with the highest threat_min that the current threat has reached.
-static func _weights(rows: Array, threat: int) -> Dictionary:
+static func _table(rows: Array, threat: int) -> Dictionary:
 	var best: Dictionary = rows[0]
 	for row: Dictionary in rows:
 		if row.threat_min <= threat and row.threat_min >= best.threat_min:
 			best = row
-	return best.weights
+	return best
 
 
 static func _pick(weights: Dictionary, rng: RandomNumberGenerator) -> String:

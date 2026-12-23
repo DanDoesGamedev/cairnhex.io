@@ -48,13 +48,28 @@ func action_height() -> float:
 	return Data.tunables.layout["action_bar_pad" if pad_visible else "action_bar"] + inset_bottom
 
 
+# Room for the info panel under the board, so opening it never moves the board.
+func docks_info() -> bool:
+	return mode == Mode.LANDSCAPE and not compact
+
+
+# Where the info panel may go: the dock, or over the bottom of the board on phones.
+func info_area() -> Rect2:
+	var l: Dictionary = Data.tunables.layout
+	if mode == Mode.PORTRAIT:
+		return Rect2(l.margin, l.top_bar + inset_top, size.x - l.margin * 2, size.y - l.top_bar - inset_top - l.event_strip - action_height() - l.margin)
+	var x: float = side_width() + inset_left + l.margin
+	var h: float = l.info_panel if docks_info() else size.y - l.margin * 2
+	return Rect2(x, size.y - h - l.margin, size.x - x - side_width() - inset_right - l.margin, h)
+
+
 func board_zone() -> Rect2:
 	var l: Dictionary = Data.tunables.layout
 	var zone := Rect2(Vector2.ZERO, size)
 	if mode == Mode.PORTRAIT:
 		zone = zone.grow_individual(0, -(l.top_bar + inset_top), 0, -(l.event_strip + action_height()))
 	else:
-		zone = zone.grow_individual(-(side_width() + inset_left), 0, -(side_width() + inset_right), 0)
+		zone = zone.grow_individual(-(side_width() + inset_left), 0, -(side_width() + inset_right), -(l.info_panel + l.margin if docks_info() else 0.0))
 	return zone.grow(-l.margin)
 
 

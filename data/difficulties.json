@@ -1,0 +1,5 @@
+[
+  { "id": "easy",   "name": "Easy",   "enemy_mult": 0.7 },
+  { "id": "normal", "name": "Normal", "enemy_mult": 1.0 },
+  { "id": "hard",   "name": "Hard",   "enemy_mult": 1.4 }
+]

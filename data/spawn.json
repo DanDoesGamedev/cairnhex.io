@@ -1,4 +1,6 @@
 [
-  { "threat_min": 0,  "weights": { "floor": 6, "forest": 5, "rock": 2, "water": 1, "mountain": 1 } },
-  { "threat_min": 50, "weights": { "floor": 5, "forest": 5, "rock": 3, "water": 1, "mountain": 2 } }
+  { "threat_min": 0, "weights": { "floor": 6, "forest": 5, "rock": 2, "water": 1, "mountain": 1 }, "enemy_chance": 0.27, "enemy_share": 0.16, "pickup_chance": 0.14 },
+  { "threat_min": 5, "weights": { "floor": 5, "forest": 5, "rock": 3, "water": 1, "mountain": 2 }, "enemy_chance": 0.34, "enemy_share": 0.21, "pickup_chance": 0.13 },
+  { "threat_min": 9, "weights": { "floor": 4, "forest": 4, "rock": 4, "water": 2, "mountain": 2 }, "enemy_chance": 0.44, "enemy_share": 0.28, "pickup_chance": 0.12 },
+  { "threat_min": 14, "weights": { "floor": 3, "forest": 4, "rock": 5, "water": 2, "mountain": 2 }, "enemy_chance": 0.55, "enemy_share": 0.36, "pickup_chance": 0.1 }
 ]

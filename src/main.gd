@@ -2,7 +2,7 @@
 extends Node
 
 var board: Board
-var _queued := -1 # one direction may wait while a slide plays
+var _queued := -1 # one direction may wait while a turn plays
 var _last_dir := -1
 var _last_move_ms := 0
 var _moves := 0
@@ -33,10 +33,16 @@ func _ready() -> void:
 	$Back/Backdrop.texture = _baker.get_texture()
 	_input.view = _view
 	_input.direction_chosen.connect(_on_direction)
+	_input.preview_changed.connect(_on_preview)
+	_input.inspected.connect(func(at: Vector2) -> void: _hud.select(_view.uid_at(at)))
 	_input.dev_toggled.connect(_dev.toggle)
 	_view.finished.connect(_on_slide_finished)
 	_hud.setup(_layout)
+	_hud.selection_changed.connect(_view.select)
+	_input.tips = _hud.tips
+	_input.ring = _hud.ring
 	_hud.dir_pressed.connect(_on_direction)
+	_hud.dir_hovered.connect(_on_preview)
 	_hud.cardinal_pressed.connect(_input.choose_cardinal)
 	_hud.new_board_pressed.connect(_on_dev_action.bind("new_board"))
 	_dev.setup(_layout)
@@ -65,17 +71,30 @@ func new_board() -> void:
 	_hud.on_board(board)
 
 
+# While the player holds a swipe or points at a hex: show the move before it is made.
+func _on_preview(dir: int) -> void:
+	var events: Array[Dictionary] = []
+	if dir >= 0 and Data.tunables.preview_enabled and not _view.playing:
+		events = Turn.preview(board, dir, Data.ctx(Rng.current))
+	_view.show_preview(events)
+	_hud.show_preview(events)
+
+
 func _on_direction(dir: int) -> void:
 	if _view.playing:
 		if _queued < 0:
 			_queued = dir
 		return
+	if board.hero.hp <= 0:
+		return
 	_count(dir)
 	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
-	var events := Turn.resolve(board, {"type": "shift", "dir": dir}, Data.ctx(Rng.current))
+	var events := Turn.resolve(board, dir, Data.ctx(Rng.current))
+	if events.is_empty():
+		return
 	if events[0].type == "blocked":
 		_blocked += 1
-	_hud.on_turn(events)
+	_hud.on_turn(events, board)
 	_dev.log_turn(events)
 	_view.play(events)
 
@@ -85,7 +104,10 @@ func _on_slide_finished() -> void:
 		var problem := _view.desync()
 		if problem != "":
 			push_error("view desync: " + problem)
-	if _queued >= 0:
+	if board.hero.hp <= 0:
+		_queued = -1
+		_hud.show_death(board)
+	elif _queued >= 0:
 		var dir := _queued
 		_queued = -1
 		_on_direction(dir)
@@ -95,6 +117,8 @@ func _on_layout_changed() -> void:
 	var zone := _layout.board_zone()
 	_view.fit(zone)
 	_queued = -1
+	if board.hero.hp <= 0: # refitting drops the animation that would have led here
+		_hud.show_death(board)
 	_baker.size = Vector2i(_layout.size)
 	_baker.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_stone.set_shader_parameter("rect_size", _layout.size)
