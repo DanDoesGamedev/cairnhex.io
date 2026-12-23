@@ -1,6 +1,6 @@
 name: Check and deploy
 
-# PRs: check only. Pushes to main: check, then publish to
+# PRs: check only. Pushes to main: check, export the Godot web build, then publish to
 # https://dandoesgamedev.github.io/<this-repo>/
 # The hub picks up ddgd.json on its next hourly sync (or run "Sync games" there by hand).
 
@@ -9,6 +9,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.6-stable
 
 permissions:
   contents: read
@@ -29,14 +32,14 @@ jobs:
           node-version: 20
       - name: Validate ddgd.json
         run: node scripts/validate-manifest.mjs
-      - name: Run tests (if the game has any)
-        run: |
-          if [ -f package.json ] && grep -q '"test"' package.json; then
-            npm ci || npm install
-            npm test
-          else
-            echo "No tests yet."
-          fi
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}
+      - name: Install Godot
+        run: scripts/install-godot.sh
+      - name: Run tests
+        run: scripts/check-game.sh
 
   deploy:
     needs: check
@@ -47,11 +50,21 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build site folder
-        # Static game: copy everything except repo plumbing. Add a build step here if the game ever needs one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}
+      - name: Install Godot
+        run: scripts/install-godot.sh
+      - name: Export web build
         run: |
           mkdir -p _site
-          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude 'scripts' --exclude 'stack' --exclude 'node_modules' ./ _site/
+          touch _site/.gdignore
+          godot --headless --import
+          godot --headless --export-release "Web" _site/index.html
+          test -s _site/index.wasm && test -s _site/index.pck
+          cp ddgd.json web/og.jpg _site/
+          echo "Web build: $(du -sh _site | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

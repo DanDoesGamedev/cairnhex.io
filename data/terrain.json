@@ -1,0 +1,7 @@
+[
+  { "id": "floor",    "name": "Clearing", "blocks": false, "art": "terrain_floor" },
+  { "id": "forest",   "name": "Forest",   "blocks": false, "art": "terrain_forest" },
+  { "id": "rock",     "name": "Boulders", "blocks": false, "art": "terrain_rock" },
+  { "id": "water",    "name": "Pool",     "blocks": false, "art": "terrain_water" },
+  { "id": "mountain", "name": "Mountain", "blocks": true,  "art": "terrain_mountain" }
+]

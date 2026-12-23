@@ -1,0 +1,23 @@
+{
+  "stage": "Stage 0: Movement",
+  "hint_slide_all": "Swipe to shift the dungeon. You stay in the centre.",
+  "hint_line_shift": "Swipe to step. Only the line you walk along shifts.",
+  "hint_slide_all_keys": "Arrow keys, or click a hex, to shift the dungeon.",
+  "hint_line_shift_keys": "Arrow keys, or click a hex, to step along a line.",
+  "blocked_terrain": "The way is blocked.",
+  "blocked_edge": "You are at the edge of the board.",
+  "threat": "Threat",
+  "energy": "Energy",
+  "progress": "Run progress",
+  "relics": "Relics",
+  "relics_locked": "Unlocks in a later stage",
+  "inventory": "Inventory",
+  "inventory_locked": "Loot arrives in Stage 4",
+  "hold": "Hold / Attack",
+  "hold_locked": "Unlocks in Stage 1",
+  "menu": "Menu",
+  "menu_new": "New board",
+  "menu_pad_on": "Show direction pad",
+  "menu_pad_off": "Hide direction pad",
+  "menu_close": "Back to the board"
+}

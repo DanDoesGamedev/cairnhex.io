@@ -1,3 +1,52 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/main.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/layout.gd" id="2"]
+[ext_resource type="Script" path="res://src/view/board_view.gd" id="3"]
+[ext_resource type="Script" path="res://src/input/dir_input.gd" id="4"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="5"]
+[ext_resource type="Script" path="res://src/ui/dev_panel.gd" id="6"]
+[ext_resource type="Shader" path="res://src/art/backdrop.gdshader" id="7"]
+
+[sub_resource type="ShaderMaterial" id="backdrop"]
+shader = ExtResource("7")
+
 [node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="Layout" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Back" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Baker" type="SubViewport" parent="Back"]
+disable_3d = true
+render_target_update_mode = 1
+
+[node name="Stone" type="ColorRect" parent="Back/Baker"]
+material = SubResource("backdrop")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Backdrop" type="TextureRect" parent="Back"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+
+[node name="BoardView" type="Node2D" parent="."]
+script = ExtResource("3")
+
+[node name="DirInput" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Ui" type="CanvasLayer" parent="."]
+
+[node name="Hud" type="Control" parent="Ui"]
+script = ExtResource("5")
+
+[node name="DevPanel" type="Control" parent="Ui"]
+script = ExtResource("6")

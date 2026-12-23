@@ -1,0 +1,34 @@
+{
+  "palette": {
+    "bg": "#0b0d0a", "stone": "#23262a", "stone_light": "#343a3f",
+    "ui_panel": "#0d0f0eee", "ui_raised": "#1b1b17", "ui_gold": "#c9a25a", "ui_gold_dim": "#6d5a35",
+    "ui_text": "#e2d8c0", "ui_muted": "#a2977f", "hp": "#b8372d", "hp_back": "#3a1512",
+    "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a"
+  },
+  "fonts": {
+    "header": "res://assets/fonts/Cinzel.ttf", "header_weight": 600,
+    "body": "res://assets/fonts/AlegreyaSans-Medium.ttf",
+    "body_size": 16, "header_size": 18, "small_size": 14
+  },
+  "rows": [
+    { "id": "terrain_floor", "painter": "hex_tile",
+      "palette": { "face": "#3b4227", "glow": "#4d5632", "detail": "#959a4a", "detail2": "#2d331f", "bevel": "#2a2f1e", "edge": "#060705" },
+      "params": { "doodle": "grass", "count": 20 } },
+    { "id": "terrain_forest", "painter": "hex_tile",
+      "palette": { "face": "#1c2613", "glow": "#2a3819", "detail": "#6f8a2e", "detail2": "#3f5a22", "bevel": "#19210f", "edge": "#060705" },
+      "params": { "doodle": "trees", "count": 22 } },
+    { "id": "terrain_rock", "painter": "hex_tile",
+      "palette": { "face": "#1f272c", "glow": "#2b363c", "detail": "#7b8f99", "detail2": "#465762", "bevel": "#1a2126", "edge": "#060708" },
+      "params": { "doodle": "boulders", "count": 8 } },
+    { "id": "terrain_water", "painter": "hex_tile",
+      "palette": { "face": "#123a42", "glow": "#1d5963", "detail": "#7fc3c4", "detail2": "#0b2930", "bevel": "#17262a", "edge": "#050708" },
+      "params": { "doodle": "waves", "count": 5 } },
+    { "id": "terrain_mountain", "painter": "hex_tile",
+      "palette": { "face": "#15171b", "glow": "#20242a", "detail": "#6a717c", "detail2": "#343942", "cap": "#eef1f3", "bevel": "#16181c", "edge": "#050607" },
+      "params": { "doodle": "peak", "count": 1 } },
+    { "id": "hero_bladebound", "painter": "token",
+      "palette": { "ring": "#7fe3ff", "glow": "#38b6e8", "cloak": "#24403c", "cloak_light": "#4d7a6d", "trim": "#c9a25a",
+                   "face": "#080b0c", "eyes": "#c9f4ff", "blade": "#f2f6f8", "outline": "#04070a", "shadow": "#00000099" },
+      "params": { "shape": "hooded" } }
+  ]
+}

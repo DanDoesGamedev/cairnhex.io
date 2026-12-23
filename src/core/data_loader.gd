@@ -1,0 +1,74 @@
+# Reads and checks every data/*.json plus art/art.json. No nodes, so tests can use it directly.
+class_name DataLoader
+extends RefCounted
+
+const REQUIRED := {
+	"terrain": ["id", "name", "blocks", "art"],
+	"spawn": ["threat_min", "weights"],
+	"heroes": ["id", "name", "hp", "art"],
+	"dev_actions": ["id", "label", "type"],
+}
+const ART_REQUIRED := ["id", "painter", "palette", "params"]
+
+var tables := {} # file stem -> Dictionary (rows keyed by id) or Array (rows without ids)
+var art := {} # {palette, fonts, rows keyed by id}
+var errors: PackedStringArray = []
+
+
+func load_all(dir := "res://data", art_file := "res://art/art.json") -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".json"):
+			var stem := f.get_basename()
+			tables[stem] = _index(f, _parse(dir.path_join(f)), REQUIRED.get(stem, []))
+	for stem: String in ["tunables", "strings"] + REQUIRED.keys():
+		if not tables.has(stem):
+			errors.append("%s.json: file is missing" % stem)
+	var raw: Variant = _parse(art_file)
+	if raw is Dictionary and raw.has_all(["palette", "fonts", "rows"]):
+		art = raw
+		art.rows = _index("art.json", raw.rows, ART_REQUIRED)
+	else:
+		errors.append("art.json: needs palette, fonts and rows")
+	if errors.is_empty():
+		_check_links()
+
+
+func _parse(path: String) -> Variant:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		errors.append("%s line %d: %s" % [path.get_file(), json.get_error_line() + 1, json.get_error_message()])
+		return null
+	return json.data
+
+
+# Rows with ids become a Dictionary keyed by id; anything else is returned as it is.
+func _index(file: String, raw: Variant, required: Array) -> Variant:
+	if not raw is Array:
+		if raw != null and not required.is_empty():
+			errors.append("%s: must be a list of rows" % file)
+		return raw if raw != null else {}
+	var by_id := {}
+	for i: int in raw.size():
+		var row: Variant = raw[i]
+		if not row is Dictionary:
+			errors.append("%s row %d: must be an object" % [file, i])
+			continue
+		for key: String in required:
+			if not row.has(key):
+				errors.append("%s row %d (%s): missing \"%s\"" % [file, i, row.get("id", "no id"), key])
+		if row.has("id"):
+			if by_id.has(row.id):
+				errors.append("%s row %d: duplicate id \"%s\"" % [file, i, row.id])
+			by_id[row.id] = row
+	return raw if by_id.is_empty() else by_id
+
+
+func _check_links() -> void:
+	for stem: String in ["terrain", "heroes"]:
+		for row: Dictionary in tables[stem].values():
+			if not art.rows.has(row.art):
+				errors.append("%s.json (%s): art \"%s\" is not in art.json" % [stem, row.id, row.art])
+	for i: int in tables.spawn.size():
+		for id: String in tables.spawn[i].weights:
+			if not tables.terrain.has(id):
+				errors.append("spawn.json row %d: terrain \"%s\" is not in terrain.json" % [i, id])

@@ -1,0 +1,4 @@
+[
+  { "threat_min": 0,  "weights": { "floor": 6, "forest": 5, "rock": 2, "water": 1, "mountain": 1 } },
+  { "threat_min": 50, "weights": { "floor": 5, "forest": 5, "rock": 3, "water": 1, "mountain": 2 } }
+]
