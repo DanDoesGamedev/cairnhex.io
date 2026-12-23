@@ -17,7 +17,6 @@
   "hold_locked": "Unlocks in Stage 1",
   "menu": "Menu",
   "menu_new": "New board",
-  "menu_pad_on": "Show direction pad",
-  "menu_pad_off": "Hide direction pad",
+  "pad_toggle": "Direction pad",
   "menu_close": "Back to the board"
 }

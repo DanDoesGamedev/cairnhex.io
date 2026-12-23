@@ -57,6 +57,10 @@ func setup(l: Layout) -> void:
 	_menu_button.tooltip_text = _s.menu
 	_menu_button.pressed.connect(func() -> void: _menu.visible = true)
 	_menu_button.add_child(Icon.new("menu", Color(_p.ui_gold), 22))
+	_pad_toggle.tooltip_text = _s.pad_toggle
+	_pad_toggle.toggle_mode = true
+	_pad_toggle.pressed.connect(func() -> void: layout.pad_visible = not layout.pad_visible)
+	_pad_toggle.add_child(Icon.new("pad", Color(_p.ui_gold), 26))
 
 	_hold.text = "%s\n%s" % [_s.hold, _s.hold_locked]
 	_hold.disabled = true
@@ -70,10 +74,10 @@ func setup(l: Layout) -> void:
 	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _energy, _threat_title, _threat, _hint]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE # swipes may start anywhere but on a button
 		add_child(n)
-	for n: Control in [_hold, _pad, _menu_button]:
+	for n: Control in [_hold, _pad, _menu_button, _pad_toggle]:
 		add_child(n)
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for b: Button in [_hold, _menu_button]:
+	for b: Button in [_hold, _menu_button, _pad_toggle]:
 		b.focus_mode = Control.FOCUS_NONE # arrow keys belong to the board
 	_build_menu()
 	layout.layout_changed.connect(_place)
@@ -114,7 +118,7 @@ func _place() -> void:
 	var landscape := layout.mode == Layout.Mode.LANDSCAPE
 	var roomy := landscape and not layout.compact
 	_pad.visible = pad
-	_pad_toggle.text = _s.menu_pad_off if pad else _s.menu_pad_on
+	_pad_toggle.set_pressed_no_signal(pad)
 	_hold.visible = landscape or not pad
 	_threat_panel.visible = landscape
 	_bottom.visible = not landscape
@@ -134,7 +138,8 @@ func _place() -> void:
 		_put(_hp, x, top + 34, w - 130 - x, 18)
 		var bar := h - layout.action_height()
 		_put(_hint_panel, -1, bar - l.event_strip, w + 2, l.event_strip + 1)
-		_put(_hint, m, bar - l.event_strip, w - m * 2, l.event_strip)
+		_put(_hint, m, bar - l.event_strip, w - m * 2 - 48, l.event_strip)
+		_put(_pad_toggle, w - 48 - 8, bar - l.event_strip, 48, l.event_strip)
 		_put(_bottom, -1, bar, w + 2, layout.action_height() + 1)
 		_put(_hold, m, bar + m, w - m * 2, l.action_bar - m * 2 - 8)
 		_put(_pad, (w - _pad.custom_minimum_size.x) / 2.0, bar + 4, _pad.custom_minimum_size.x, _pad.custom_minimum_size.y)
@@ -143,6 +148,7 @@ func _place() -> void:
 		var x := m + layout.inset_left
 		var y: float = l.quit_height + m
 		_put(_menu_button, x + side - 48, 8, 48, 44)
+		_put(_pad_toggle, x + side - 48 * 2 - 8, 8, 48, 44)
 		_put(_top, x, y, side, 108)
 		_put(_badge, x + 10, y + 12, 56, 84 if roomy else 56)
 		_put(_name, x + 76, y + 10, side - 86, 26)
@@ -171,8 +177,9 @@ func _place() -> void:
 		bar.theme_type_variation = "" if landscape else "Bar"
 	var lock: Control = _hold.get_child(0)
 	lock.position = Vector2(20 if _hold.size.x > 240 else 8, (_hold.size.y - lock.size.y) / 2.0)
-	var bars: Control = _menu_button.get_child(0)
-	bars.position = (_menu_button.size - bars.size) / 2.0
+	for b: Button in [_menu_button, _pad_toggle]:
+		var icon: Control = b.get_child(0)
+		icon.position = (b.size - icon.size) / 2.0
 	_badge.queue_redraw()
 	_menu.size = layout.size
 	var sheet: Control = _menu.get_child(0)
@@ -258,10 +265,9 @@ func _build_menu() -> void:
 	var fresh := Button.new()
 	fresh.text = _s.menu_new
 	fresh.pressed.connect(new_board_pressed.emit)
-	_pad_toggle.pressed.connect(func() -> void: layout.pad_visible = not layout.pad_visible)
 	var close := Button.new()
 	close.text = _s.menu_close
-	for b: Button in [fresh, _pad_toggle, close]:
+	for b: Button in [fresh, close]:
 		b.custom_minimum_size.y = 48
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func() -> void: _menu.visible = false)

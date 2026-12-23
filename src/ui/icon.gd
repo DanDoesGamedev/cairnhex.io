@@ -32,5 +32,10 @@ static func paint(b: TriBatch, icon: String, c: Vector2, s: float, tint: Color) 
 			b.shape(t * PackedVector2Array([Vector2(0, 0.42), Vector2(-0.42, -0.02), Vector2(-0.4, -0.26), Vector2(-0.22, -0.38), Vector2(0, -0.2), Vector2(0.22, -0.38), Vector2(0.4, -0.26), Vector2(0.42, -0.02)]), tint)
 		"gem":
 			b.poly(t * PackedVector2Array([Vector2(0, -0.45), Vector2(0.28, 0), Vector2(0, 0.45), Vector2(-0.28, 0)]), tint, tint.lightened(0.4))
+		"pad": # four arrowheads around a dot
+			for i in 4:
+				var turn := Transform2D(PI / 2.0 * i, Vector2(s, s), 0.0, c)
+				b.poly(turn * PackedVector2Array([Vector2(0.46, 0), Vector2(0.2, 0.2), Vector2(0.2, -0.2)]), tint)
+			b.ellipse(c, Vector2(s, s) * 0.09, tint, tint, 8)
 		"arrow": # points right
 			b.shape(t * PackedVector2Array([Vector2(-0.4, -0.13), Vector2(0.02, -0.13), Vector2(0.02, -0.36), Vector2(0.44, 0), Vector2(0.02, 0.36), Vector2(0.02, 0.13), Vector2(-0.4, 0.13)]), tint)

@@ -21,3 +21,5 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-23 | The test runner also fails a test that raises an engine error | A typed GDScript test that crashes still returns `""`, so it would pass | Example in #3 |
 | 2026-12-23 | Published as `live` 1.0 with only Stage 0 in it, ahead of the MVP gates (#55, #64) | Dan's call, to playtest movement (#20) on the deployed build | |
 | 2026-12-23 | Radius 4 with pointy hexes is 40 px per hex at 390 px wide, under the 48 px touch target; swipes still work. Flat hexes are 66 px at radius 3 against 52 px for pointy | Measured in the phone viewport; input to #20 | |
+| 2026-12-23 | Feel values from Dan's playtest: `shift_ms` 200, `blocked_ms` 100, `blocked_nudge_px` 15, `camera_follow` 0 | Dan's choice after playing the live build | Starting values in #15 |
+| 2026-12-23 | The direction pad is toggled by a button that is always on screen, not from the menu | Playtest: the pad is useful but took too many taps to show or hide | |

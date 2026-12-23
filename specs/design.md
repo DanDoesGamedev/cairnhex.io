@@ -97,7 +97,7 @@ The sim reads rows; it never hard-codes them.
 | `directions` | 4 or 6 | 6 |
 | `hex_orientation` | `pointy` or `flat` | `pointy` |
 | `board_radius` | board size (radius 3 = 37 hexes) | 3 |
-| `shift_ms` | slide tween time | 140 |
+| `shift_ms` | slide tween time | 200 |
 | `threat_per_hex` | threat per generated hex | 1 |
 | `threat_step` | breakpoint size | 50 |
 | `match_min` | cluster size for a match | 3 |
@@ -105,7 +105,7 @@ The sim reads rows; it never hard-codes them.
 | `swipe_min_px` | swipe distance threshold | 24 |
 | `input_sense` | `walk` (go towards the swipe) or `push` (hexes slide along the swipe) | `walk` |
 | `recentre_every` | `line_shift`: bring the hero back to the middle every N moves (0 = never) | 0 |
-| `camera_follow` | `line_shift`: how far the camera follows the hero (0 to 1) | 0.5 |
+| `camera_follow` | `line_shift`: how far the camera follows the hero (0 to 1) | 0 |
 | `layout.*` | HUD zone sizes in CSS pixels | |
 
 ## 4. Screens
