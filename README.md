@@ -48,8 +48,9 @@ If it covers something of yours:
 
 | Path | What |
 |---|---|
-| `index.html` | Page shell with the **Quit** button back to the hub |
-| `game.js` | Entry point |
+| `index.html` | Interim page with the **Quit** button back to the hub, until CI exports the Godot build |
+| `project.godot` | Godot 4.6 project (GDScript only). Open this folder in Godot and press F5 |
+| `scenes/`, `src/` | Godot scenes and GDScript |
 | `specs/design.md` | Design plan: loop, rules, data schemas, MVP, roadmap (template to fill in) |
 | `specs/decisions.md` | Append-only decisions log |
 | `.github/ISSUE_TEMPLATE/` | **Epic** (one per game) and **Feature** (one thing per issue) |

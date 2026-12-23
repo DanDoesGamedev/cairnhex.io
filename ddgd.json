@@ -1,7 +1,7 @@
 {
   "title": "Cairnhex",
-  "tag": "Hex roguelike · browser",
-  "detail": "Slide the hex dungeon under your hero, bump enemies, loot gear, die and keep one item.",
+  "tag": "Hex-sliding roguelite · browser",
+  "detail": "Shift the dungeon around your hero, chain tile combos, loot, die, keep one item.",
   "status": "wip",
   "version": "0.1",
   "order": 100,
