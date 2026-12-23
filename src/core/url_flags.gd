@@ -9,9 +9,9 @@ static func prefers_reduced_motion() -> bool:
 
 static func read(key: String) -> String:
 	if OS.has_feature("web"):
-		var value := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key))
-		if value != "":
-			return value
+		var value: Variant = JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % key)
+		if value: # null where the page forbids eval
+			return str(value)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--%s=" % key):
 			return a.trim_prefix("--%s=" % key)
