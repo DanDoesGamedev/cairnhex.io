@@ -1,0 +1,157 @@
+# Runs a board: input -> sim -> view and HUD.
+extends Node
+
+var board: Board
+var _queued := -1 # one direction may wait while a slide plays
+var _last_dir := -1
+var _last_move_ms := 0
+var _moves := 0
+var _blocked := 0
+var _reversals := 0
+var _stats_from_ms := 0
+
+@onready var _layout: Layout = $Layout
+@onready var _baker: SubViewport = $Back/Baker # draws the stone once per layout, not every frame
+@onready var _stone: ShaderMaterial = $Back/Baker/Stone.material
+@onready var _view: BoardView = $BoardView
+@onready var _input: DirInput = $DirInput
+@onready var _hud: Hud = $Ui/Hud
+@onready var _dev: DevPanel = $Ui/DevPanel
+
+
+func _ready() -> void:
+	if not Data.errors.is_empty():
+		set_process(false)
+		_view.hide()
+		_show_errors()
+		return
+	var ui_theme := ThemeBuilder.build(Data.art)
+	_hud.theme = ui_theme
+	_dev.theme = ui_theme
+	for key: String in ["bg", "stone", "stone_light"]:
+		_stone.set_shader_parameter(key, Color(Data.art.palette[key]))
+	$Back/Backdrop.texture = _baker.get_texture()
+	_input.view = _view
+	_input.direction_chosen.connect(_on_direction)
+	_input.dev_toggled.connect(_dev.toggle)
+	_view.finished.connect(_on_slide_finished)
+	_hud.setup(_layout)
+	_hud.dir_pressed.connect(_on_direction)
+	_hud.cardinal_pressed.connect(_input.choose_cardinal)
+	_hud.new_board_pressed.connect(_on_dev_action.bind("new_board"))
+	_dev.setup(_layout)
+	_dev.tunable_changed.connect(_on_tunable_changed)
+	_dev.action_pressed.connect(_on_dev_action)
+	_dev.refresh()
+	_layout.layout_changed.connect(_on_layout_changed)
+	new_board()
+	_hud.refresh()
+	_layout.refresh()
+	if UrlFlags.read("dev") == "1":
+		_dev.toggle()
+
+
+func _process(_delta: float) -> void:
+	if _dev.visible:
+		_dev.set_readout(_readout())
+
+
+func new_board() -> void:
+	Rng.reseed(Rng.current.seed_value) # rewind the streams so a seed always gives the same board
+	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current))
+	_input.board = board
+	_queued = -1
+	_view.show_board(board)
+	_hud.on_board(board)
+
+
+func _on_direction(dir: int) -> void:
+	if _view.playing:
+		if _queued < 0:
+			_queued = dir
+		return
+	_count(dir)
+	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
+	var events := Turn.resolve(board, {"type": "shift", "dir": dir}, Data.ctx(Rng.current))
+	if events[0].type == "blocked":
+		_blocked += 1
+	_hud.on_turn(events)
+	_dev.log_turn(events)
+	_view.play(events)
+
+
+func _on_slide_finished() -> void:
+	if _dev.visible:
+		var problem := _view.desync()
+		if problem != "":
+			push_error("view desync: " + problem)
+	if _queued >= 0:
+		var dir := _queued
+		_queued = -1
+		_on_direction(dir)
+
+
+func _on_layout_changed() -> void:
+	var zone := _layout.board_zone()
+	_view.fit(zone)
+	_queued = -1
+	_baker.size = Vector2i(_layout.size)
+	_baker.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_stone.set_shader_parameter("rect_size", _layout.size)
+	_stone.set_shader_parameter("light_at", zone.get_center())
+	_stone.set_shader_parameter("light_radius", maxf(zone.size.x, zone.size.y) * 0.85)
+
+
+func _on_tunable_changed(_key: String, needs_new_board: bool) -> void:
+	if needs_new_board:
+		new_board()
+	_hud.refresh()
+
+
+func _on_dev_action(action: String) -> void:
+	match action:
+		"same_board":
+			new_board()
+		"new_board":
+			Rng.reseed(Rng.new_seed())
+			new_board()
+		"reset_stats":
+			_moves = 0
+			_blocked = 0
+			_reversals = 0
+			_stats_from_ms = Time.get_ticks_msec()
+
+
+# A quick move straight back usually means the first one was a mistake (playtest issue #20).
+func _count(dir: int) -> void:
+	var now := Time.get_ticks_msec()
+	if _moves == 0:
+		_stats_from_ms = now
+	if dir == Hex.opposite(_last_dir) and now - _last_move_ms < Data.tunables.reversal_window_ms:
+		_reversals += 1
+	_moves += 1
+	_last_dir = dir
+	_last_move_ms = now
+
+
+func _readout() -> String:
+	var minutes := maxf((Time.get_ticks_msec() - _stats_from_ms) / 60000.0, 1.0 / 60.0)
+	var hex_width := Hex.hex_width(_view.hex_size, _view.pointy)
+	var lines: PackedStringArray = [
+		"Seed %d   %d FPS   %s" % [Rng.current.seed_value, Engine.get_frames_per_second(), Data.tunables.movement_model],
+		"Turn %d   Threat %d   Hex %d px%s" % [board.turn, board.threat, hex_width,
+			" (too small to tap)" if hex_width < Data.tunables.min_hex_width_px else ""],
+		"Moves %d   Blocked %d   Reversals %d (%.1f/min)" % [_moves, _blocked, _reversals, _reversals / minutes if _moves > 0 else 0.0],
+	]
+	return "\n".join(lines)
+
+
+# Plain controls only: the theme and art may be what failed to load.
+func _show_errors() -> void:
+	var label := Label.new()
+	label.text = "Cairnhex could not load its data:\n\n" + "\n".join(Data.errors)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
+	label.offset_top = 64
+	$Ui.add_child(label)
+	printerr(label.text)
