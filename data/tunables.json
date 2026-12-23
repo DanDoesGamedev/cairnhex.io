@@ -1,4 +1,31 @@
 {
-  "background": "#070b18",
-  "accent": "#22d3ee"
+  "movement_model": "slide_all",
+  "input_sense": "walk",
+  "directions": 6,
+  "hex_orientation": "pointy",
+  "board_radius": 3,
+  "threat_per_hex": 1,
+  "recentre_every": 0,
+  "camera_follow": 0.5,
+  "shift_ms": 140,
+  "blocked_ms": 90,
+  "blocked_nudge_px": 6,
+  "swipe_min_px": 24,
+  "tap_max_px": 12,
+  "haptic_ms": 10,
+  "reversal_window_ms": 1500,
+  "min_hex_width_px": 48,
+  "layout": {
+    "portrait_max_aspect": 0.9,
+    "margin": 12,
+    "top_bar": 64,
+    "event_strip": 44,
+    "action_bar": 128,
+    "action_bar_pad": 184,
+    "side_panel": 280,
+    "side_panel_compact": 200,
+    "compact_height": 560,
+    "quit_width": 74,
+    "quit_height": 48
+  }
 }
