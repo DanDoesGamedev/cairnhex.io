@@ -42,3 +42,4 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-23 | Growth zooms out, then the new ring flips in hex by hex around the edge, from see-through to solid | Dan's request | New ring sliding in at once |
 | 2026-12-23 | A tap anywhere, on or off the board, moves towards it: six 60° wedges around the hero | Hexes are 33 px at radius 5 on a phone; the whole screen is the touch target instead | Tap reliability note on radius 5 |
 | 2026-12-23 | With the new rules, simulated runs (60 per bot) have a median end around threat 25 after 80 to 100 turns | Measured, not yet played by people | 2026-12-23 run length row |
+| 2026-12-23 | The page drops "Version/4.0" from the browser name in Android in-app browsers | The engine loader takes it for Safari 4 and never starts; found on Dan's phone | |
