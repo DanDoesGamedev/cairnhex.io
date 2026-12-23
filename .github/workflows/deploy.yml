@@ -41,13 +41,10 @@ jobs:
       - name: Run tests
         run: scripts/check-game.sh
 
-  deploy:
+  build:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -69,5 +66,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # A separate job: GitHub can take a few seconds to list a new artifact, and a failed
+  # deploy can be re-run alone without uploading a second one.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
