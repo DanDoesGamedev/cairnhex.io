@@ -23,6 +23,8 @@ static func open_board(c: Dictionary, radius := 3) -> Board:
 	for h in b.cells:
 		b.cells[h].terrain = "floor"
 		b.cells[h].occupant = {}
+		b.cells[h].modifier = ""
+	b.incoming.clear()
 	return b
 
 

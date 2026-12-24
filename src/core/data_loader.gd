@@ -4,13 +4,15 @@ extends RefCounted
 
 const REQUIRED := {
 	"terrain": ["id", "name", "text", "blocks", "enemy_mult", "art"],
-	"spawn": ["threat_min", "weights", "enemy_chance", "enemy_share", "pickup_chance"],
+	"spawn": ["threat_min", "weights", "enemy_chance", "enemy_share", "pickup_chance", "modifier_chance", "modifiers"],
 	"heroes": ["id", "name", "text", "level", "stats", "traits", "art"],
-	"enemies": ["id", "name", "text", "level", "stats", "traits", "min_threat", "weight", "terrain", "art"],
+	"enemies": ["id", "name", "text", "level", "stats", "traits", "gold", "min_threat", "weight", "terrain", "art"],
 	"stats": ["id", "name", "base", "icon", "text", "detail"],
 	"traits": ["id", "name", "icon", "text", "detail"],
 	"weapons": ["id", "name", "kind", "damage"],
 	"conditions": ["id", "name", "good", "icon", "turns", "text", "stats"],
+	"modifiers": ["id", "name", "text", "detail", "cause", "rules", "art"],
+	"abilities": ["id", "name", "text", "detail", "cause", "icon", "when", "effects"],
 	"difficulties": ["id", "name", "enemy_mult"],
 	"pickups": ["id", "name", "text", "hp", "min_threat", "weight", "effect", "art"],
 	"dev_actions": ["id", "label", "type"],
@@ -71,13 +73,21 @@ func _index(file: String, raw: Variant, required: Array) -> Variant:
 
 
 func _check_links() -> void:
-	for stem: String in ["terrain", "heroes", "enemies", "pickups"]:
+	for stem: String in ["terrain", "heroes", "enemies", "pickups", "modifiers"]:
 		for row: Dictionary in tables[stem].values():
 			if not art.rows.has(row.art):
 				errors.append("%s.json (%s): art \"%s\" is not in art.json" % [stem, row.id, row.art])
 	for stem: String in ["heroes", "enemies"]:
 		for row: Dictionary in tables[stem].values():
 			_check_unit(stem, row)
+	for row: Dictionary in tables.modifiers.values():
+		for rule: Dictionary in row.rules:
+			for moment: String in rule.on:
+				if not moment in Effects.MOMENTS:
+					errors.append("modifiers.json (%s): \"on\" must be one of %s" % [row.id, ", ".join(Effects.MOMENTS)])
+			_check_effects("modifiers", row.id, rule.effects)
+	for row: Dictionary in tables.abilities.values():
+		_check_effects("abilities", row.id, row.effects)
 	for row: Dictionary in tables.weapons.values():
 		if row.has("inflicts") and not tables.conditions.has(row.inflicts):
 			errors.append("weapons.json (%s): condition \"%s\" is not in conditions.json" % [row.id, row.inflicts])
@@ -93,6 +103,24 @@ func _check_links() -> void:
 		for id: String in tables.spawn[i].weights:
 			if not tables.terrain.has(id):
 				errors.append("spawn.json row %d: terrain \"%s\" is not in terrain.json" % [i, id])
+		for id: String in tables.spawn[i].modifiers:
+			if not tables.modifiers.has(id):
+				errors.append("spawn.json row %d: modifier \"%s\" is not in modifiers.json" % [i, id])
+
+
+func _check_effects(stem: String, id: String, effects: Array) -> void:
+	for effect: Dictionary in effects:
+		var op := str(effect.get("op"))
+		if not Effects.OPS.has(op):
+			errors.append("%s.json (%s): effect op must be one of %s" % [stem, id, ", ".join(Effects.OPS.keys())])
+			continue
+		for key: String in Effects.OPS[op]:
+			if not effect.has(key):
+				errors.append("%s.json (%s): %s needs \"%s\"" % [stem, id, op, key])
+		if op == "condition" and not tables.conditions.has(effect.get("condition")):
+			errors.append("%s.json (%s): condition \"%s\" is not in conditions.json" % [stem, id, effect.get("condition")])
+		if op == "paint" and not tables.modifiers.has(effect.get("modifier")):
+			errors.append("%s.json (%s): modifier \"%s\" is not in modifiers.json" % [stem, id, effect.get("modifier")])
 
 
 func _check_unit(stem: String, row: Dictionary) -> void:
@@ -107,6 +135,9 @@ func _check_unit(stem: String, row: Dictionary) -> void:
 	for id: String in row.traits:
 		if not tables.traits.has(id):
 			errors.append("%s.json (%s): trait \"%s\" is not in traits.json" % [stem, row.id, id])
+	for id: String in row.get("abilities", []):
+		if not tables.abilities.has(id):
+			errors.append("%s.json (%s): ability \"%s\" is not in abilities.json" % [stem, row.id, id])
 	for kind: String in ["melee", "ranged"]:
 		if row.has(kind) and tables.weapons.get(row[kind], {}).get("kind") != kind:
 			errors.append("%s.json (%s): \"%s\" is not a %s weapon in weapons.json" % [stem, row.id, row[kind], kind])

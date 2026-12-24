@@ -1,5 +1,6 @@
 [
   { "id": "herbs",     "name": "Healing herbs", "hp": 4, "min_threat": 0, "weight": 3, "effect": { "op": "heal", "amount": 3, "condition": "mending" }, "art": "pickup_herbs", "text": "Heals 3 health now and 4 more over a round." },
   { "id": "whetstone", "name": "Whetstone", "hp": 6, "min_threat": 0, "weight": 1, "effect": { "op": "stat", "stat": "strength", "amount": 1 }, "art": "pickup_whetstone", "text": "Adds 1 Strength for the rest of the run." },
-  { "id": "scrap",     "name": "Armour scrap", "hp": 6, "min_threat": 0, "weight": 1.5, "effect": { "op": "armour", "amount": 4 }, "art": "pickup_scrap", "text": "Adds 4 Armour, which is lost before health." }
+  { "id": "scrap",     "name": "Armour scrap", "hp": 6, "min_threat": 0, "weight": 1.5, "effect": { "op": "armour", "amount": 4 }, "art": "pickup_scrap", "text": "Adds 4 Armour, which is lost before health." },
+  { "id": "coins",     "name": "Gold", "hp": 3, "min_threat": 0, "weight": 0, "effect": { "op": "gold", "amount": 1 }, "art": "pickup_coins", "text": "Dropped by an enemy. Step on it to take it." }
 ]

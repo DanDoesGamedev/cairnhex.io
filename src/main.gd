@@ -34,7 +34,7 @@ func _ready() -> void:
 	_input.view = _view
 	_input.direction_chosen.connect(_on_direction)
 	_input.preview_changed.connect(_on_preview)
-	_input.inspected.connect(func(at: Vector2) -> void: _hud.select(_view.uid_at(at)))
+	_input.inspected.connect(_on_inspected)
 	_input.dev_toggled.connect(_dev.toggle)
 	_view.finished.connect(_on_slide_finished)
 	_hud.setup(_layout)
@@ -97,6 +97,17 @@ func _on_direction(dir: int) -> void:
 	_hud.on_turn(events, board)
 	_dev.log_turn(events)
 	_view.play(events)
+
+
+# With the dev panel's paint on, inspecting a hex changes its modifier instead.
+func _on_inspected(at: Vector2) -> void:
+	var h := _view.hex_at(at)
+	var paint: String = Data.tunables.dev_paint
+	if paint == "off" or not board.cells.has(h) or h == board.hero_at:
+		_hud.select(_view.uid_at(at))
+	elif not _view.playing:
+		board.cells[h].modifier = "" if board.cells[h].modifier == paint else paint
+		_view.show_board(board)
 
 
 func _on_slide_finished() -> void:

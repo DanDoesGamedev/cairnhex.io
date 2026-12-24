@@ -67,7 +67,7 @@ func show_board(board: Board) -> void:
 	_views.clear()
 	for h in board.cells:
 		var c := board.cells[h]
-		_add_view(c.uid, c.terrain, c.cracks, c.occupant).position = _px(h)
+		_add_view(c.uid, c.terrain, c.modifier, c.cracks, c.occupant).position = _px(h)
 	_lock.visible = Data.tunables.movement_model == "slide_all"
 	_lock.queue_redraw()
 	_flash.queue_redraw()
@@ -80,6 +80,10 @@ func show_board(board: Board) -> void:
 	_world.position = _camera(board.hero_at)
 
 
+const SLIDE := ["move", "spawn", "despawn", "hero_move", "stay"]
+const BURST := ["trigger", "bolt", "hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "destroy", "gold", "condition", "regen", "fuse", "blast", "crumble"]
+
+
 func play(events: Array[Dictionary]) -> void:
 	if events.is_empty():
 		return
@@ -90,38 +94,32 @@ func play(events: Array[Dictionary]) -> void:
 	var volley: Array[Array] = [] # shots in a row fly together; each with what it did to its target
 	for i in events.size():
 		var e := events[i]
-		if e.type in ["move", "spawn", "despawn", "hero_move", "stay"]:
+		if not slide.is_empty() and not e.type in SLIDE:
+			await _play_slide(slide)
+			slide = []
+		if e.type in SLIDE:
 			slide.append(e)
-			continue
-		if e.type == "shot":
+		elif e.type == "shot":
 			volley.append([e])
 			continue
-		if e.type in ["hurt", "shatter"] or (e.type == "kill" and e.by == "shot"):
+		elif e.get("cause") == "shot" and not volley.is_empty() and e.type != "hero_died":
 			volley[-1].append(e)
 			continue
-		if e.type == "shift":
+		if not volley.is_empty():
+			await _play_volley(volley)
+			volley = []
+		if e.type in BURST:
+			_play_burst(e)
+			if e.type in ["hurt", "hero_hurt", "destroy"] and not (i + 1 < events.size() and _same_blow(e, events[i + 1])):
+				await get_tree().create_timer(Data.tunables.effect_ms / 1000.0).timeout
 			continue
-		# Anything else waits for what came before it. A recentre is a second slide.
-		await _play_slide(slide)
-		await _play_volley(volley)
-		slide = []
-		volley = []
 		match e.type:
-			"blocked", "crack":
+			"blocked", "crack", "nudge":
 				await _play_nudge(e)
 			"bump", "enemy_attack":
 				await _play_blows(e)
-			"crumble":
-				_play_crumble(e)
 			"pickup":
 				_play_pickup(e)
-			"condition":
-				var row: Dictionary = Data.tables.conditions[e.condition]
-				_say(_hero.position + Vector2(0, -hex_size * 1.1), row.name, "heal" if row.good else "threat")
-			"regen":
-				if e.uid >= 0:
-					_views[e.uid].token.set_health(e)
-				_say((_hero if e.uid < 0 else _views[e.uid]).position, "+%d" % e.amount, "heal")
 			"round":
 				if e.rose:
 					_say(Vector2(0, -hex_size), "%s %d" % [Data.tables.strings.threat, e.threat], "threat")
@@ -134,12 +132,76 @@ func play(events: Array[Dictionary]) -> void:
 		_tween = create_tween()
 		_tween.tween_property(_hero, "modulate:a", 0.0, 0.4)
 		await _tween.finished
+	for h in _board.cells:
+		var v: HexView = _views.get(_board.cells[h].uid)
+		if v and v.token:
+			v.token.sync_badges(_board.cells[h].occupant)
 	_mark_attackers()
 	playing = false
 	finished.emit()
 
 
-# Shows what a turn would do: hexes that slide, damage both ways and who attacks after.
+# Harm from one cause lands together instead of queueing up.
+func _same_blow(e: Dictionary, next: Dictionary) -> bool:
+	return next.type in ["hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "destroy"] and next.get("cause", e.get("cause")) == e.get("cause")
+
+
+# Anything a hex, condition or ability does. Shows at once; play() decides how long to wait.
+func _play_burst(e: Dictionary) -> void:
+	var p: Dictionary = Data.art.palette
+	match e.type:
+		"trigger":
+			var glow := Color(Data.art.rows[Data.tables.modifiers[e.modifier].art].palette.color)
+			Fx.pulse(_world, _px(e.at), Hex.corners(hex_size * 0.9, pointy), glow)
+		"bolt":
+			Fx.bolt(_world, _px(e.at), _px(e.to), Color(p.lightning))
+		"hurt":
+			var token := _views[e.uid].token
+			token.set_health(e)
+			Fx.flash(token)
+			_show_damage(_px(e.at), e, "ui_text")
+		"hero_hurt":
+			_hero_hit(e)
+		"kill":
+			if _views[e.uid].token and e.cause != "hero": # a killing blow has already dropped it
+				_views[e.uid].drop_token(0.35 if e.cause == "hole" else 0.25, 0.1 if e.cause == "hole" else 1.25)
+		"shatter":
+			Fx.shatter(_world, _px(e.at), hex_size, _views[e.uid].token.shard_colors())
+			_sfx.play()
+			_views[e.uid].set_occupant({})
+		"drop":
+			_views[e.uid].set_occupant(e.occupant)
+		"paint":
+			_views[e.uid].modifier = e.modifier
+		"destroy":
+			_views[e.uid].modifier = ""
+			_views[e.uid].set_terrain("hole", 0)
+			_burst_stone(_px(e.at))
+		"crumble":
+			_views[e.uid].set_terrain(e.terrain, 0)
+			_burst_stone(_px(e.at))
+		"gold":
+			_say(_px(e.at), "+%d" % e.amount, "treasure")
+			Fx.sparks(_world, _px(e.at), Color(p.treasure))
+		"condition":
+			var row: Dictionary = Data.tables.conditions[e.condition]
+			var at := _px(e.at) if e.uid >= 0 else _hero.position
+			_say(at + Vector2(0, -hex_size * 0.6), row.name, row.get("color", "heal" if row.good else "threat"))
+		"regen":
+			if e.uid >= 0:
+				_views[e.uid].token.set_health(e)
+			_say((_hero if e.uid < 0 else _views[e.uid]).position, "+%d" % e.amount, "heal")
+		"fuse":
+			_views[e.uid].token.occupant.fuse = e.left
+			_views[e.uid].token.queue_redraw()
+		"blast":
+			for dir in 6:
+				Fx.pulse(_world, _px(Hex.neighbor(e.at, dir)), Hex.corners(hex_size * 0.9, pointy), Color(p.fire))
+			Fx.shatter(_world, _px(e.at), hex_size * 1.6, [Color(p.fire), Color(p.spark), Color(p.blocked)])
+			_sfx.play()
+
+
+# Shows what a turn would do: hexes that slide, the one that comes in, damage both ways and who attacks after.
 func show_preview(events: Array[Dictionary]) -> void:
 	_preview = events
 	_marks.queue_redraw()
@@ -181,6 +243,8 @@ func desync() -> String:
 		var v: HexView = _views.get(_board.cells[h].uid)
 		if v == null or not v.position.is_equal_approx(_px(h)):
 			return "hex %s is out of place" % h
+		if v.modifier != _board.cells[h].modifier or v.terrain != _board.cells[h].terrain:
+			return "hex %s shows the wrong ground" % h
 		var shown: Dictionary = v.token.occupant if v.token else {}
 		var real := _board.cells[h].occupant
 		if ["id", "hp", "armour", "dir"].any(func(k: String) -> bool: return shown.get(k) != real.get(k)):
@@ -200,7 +264,7 @@ func _play_slide(events: Array[Dictionary]) -> void:
 			"move":
 				_tween.tween_property(_views[e.uid], "position", _px(e.to), t)
 			"spawn":
-				var v := _add_view(e.uid, e.terrain, 0, e.occupant)
+				var v := _add_view(e.uid, e.terrain, e.modifier, 0, e.occupant)
 				v.position = _px(e.at - e.offset)
 				v.modulate.a = 0.0
 				_tween.tween_property(v, "position", _px(e.at), t)
@@ -242,11 +306,6 @@ func _play_nudge(e: Dictionary) -> void:
 			Fx.sparks(_world, _px(e.at), Color(Data.art.rows[row.art].palette.detail))
 	create_tween().tween_property(_flash, "modulate:a", 0.0, Data.tunables.blocked_ms / 500.0)
 	await _lunge(_hero, _px(_board.hero_at), _px(e.at), Callable())
-
-
-func _play_crumble(e: Dictionary) -> void:
-	_views[e.uid].set_terrain(e.terrain, 0)
-	_burst_stone(_px(e.at))
 
 
 func _burst_stone(at: Vector2) -> void:
@@ -328,7 +387,7 @@ func _play_pickup(e: Dictionary) -> void:
 	_views[e.uid].drop_token(0.3)
 	if e.op == "armour":
 		_hero.armour += e.amount
-	_say(_px(e.at), "+%d" % e.amount, {"heal": "heal", "armour": "armour"}.get(e.op, "ui_gold"))
+	_say(_px(e.at), "+%d" % e.amount, {"heal": "heal", "armour": "armour", "gold": "treasure"}.get(e.op, "ui_gold"))
 
 
 # Every shooter fires at once. A shot that hits nothing flies off the board.
@@ -367,18 +426,7 @@ func _land_shot(shot: Array, ball: Node2D) -> void:
 	elif e.miss:
 		_say(_px(e.to), Data.tables.strings.info.miss, "ui_muted")
 	for after: Dictionary in shot.slice(1):
-		var v := _views[after.uid]
-		match after.type:
-			"hurt":
-				v.token.set_health(after)
-				Fx.flash(v.token)
-				_say(_px(after.at), "-%d" % after.dealt, "ui_text")
-			"kill":
-				v.drop_token(0.25)
-			"shatter":
-				Fx.shatter(_world, _px(after.at), hex_size, v.token.shard_colors())
-				_sfx.play()
-				v.set_occupant({})
+		_play_burst(after)
 
 
 func _draw_ball(ball: Node2D) -> void:
@@ -421,7 +469,7 @@ func _flip(open: float, v: HexView, home: Vector2) -> void:
 
 
 # Warns about every enemy that will hit the hero if nothing changes: "!" on the enemy, and hatching
-# along the line of a shot.
+# along the line of a shot and around a lit fuse.
 func _mark_attackers() -> void:
 	var ctx := {"data": Data.tables}
 	_lines.clear()
@@ -430,6 +478,10 @@ func _mark_attackers() -> void:
 		var cell := _board.cells[h]
 		if not cell.has_enemy():
 			continue
+		if cell.occupant.has("fuse"):
+			for dir in 6:
+				if _board.cells.has(Hex.neighbor(h, dir)):
+					_lines[Hex.neighbor(h, dir)] = true
 		var plan := Turn.intent(_board, h, ctx)
 		var early := Stats.value(cell.occupant, "speed", Data.tables) > pace
 		_views[cell.uid].token.warning = "" if plan.is_empty() else "now" if early else "soon"
@@ -437,6 +489,7 @@ func _mark_attackers() -> void:
 			for i in range(1, Hex.distance(h, plan.to) + 1):
 				_lines[h + Hex.DIRS[plan.dir] * i] = true
 	_danger.show()
+	_marks.queue_redraw()
 	_danger.queue_redraw()
 
 
@@ -472,8 +525,9 @@ func _selected_reach() -> Array[Vector2i]:
 	return out
 
 
-func _add_view(uid: int, terrain: String, cracks: int, occupant: Dictionary) -> HexView:
+func _add_view(uid: int, terrain: String, modifier: String, cracks: int, occupant: Dictionary) -> HexView:
 	var v := HexView.new(uid, terrain, cracks, hex_size * GAP, pointy)
+	v.modifier = modifier
 	v.set_occupant(occupant)
 	v.selected = uid == _selected
 	_views[uid] = v
@@ -481,13 +535,46 @@ func _add_view(uid: int, terrain: String, cracks: int, occupant: Dictionary) -> 
 	return v
 
 
+# The hex each move brings in, small, on the rim where it will enter: one while a move is previewed, or
+# all of them (`incoming_visible`).
+func _draw_incoming() -> void:
+	var show: String = Data.tunables.incoming_visible
+	if show == "none" or _board == null or playing:
+		return
+	var coming := -1
+	for e in _preview:
+		if e.type == "shift":
+			coming = e.dir
+	for dir in _board.incoming:
+		if dir != coming and not (show == "always" and _preview.is_empty()):
+			continue
+		var c := _board.incoming[dir]
+		var size := maxf(hex_size * 0.62, 17.0)
+		var at := _px(Hex.line(_board.hero_at, dir, _board.radius)[0]) - _px(Hex.DIRS[dir]) * 0.42
+		var ring := Hex.corners(size * 1.12, pointy)
+		var b := TriBatch.new()
+		b.poly(Transform2D(0.0, at) * ring, Color(Data.art.palette.select))
+		b.draw(_marks)
+		_marks.draw_set_transform(at)
+		HexPainter.draw_tile(_marks, size, Data.art.rows[Data.tables.terrain[c.terrain].art], c.uid, pointy)
+		if c.modifier != "":
+			HexPainter.draw_modifier(_marks, size, Data.art.rows[Data.tables.modifiers[c.modifier].art], pointy)
+		if not c.occupant.is_empty():
+			var row: Dictionary = Data.art.rows[Data.tables["enemies" if c.has_enemy() else "pickups"][c.occupant.id].art]
+			TokenPainter.draw_ring(_marks, size, row)
+			TokenPainter.draw_figure(_marks, size, row, _px(Hex.DIRS[c.occupant.get("dir", 0)]).angle())
+		_marks.draw_set_transform(Vector2.ZERO)
+
+
 func _draw_marks() -> void:
 	if _preview.is_empty():
+		_draw_incoming()
 		return
 	var p: Dictionary = Data.art.palette
 	var gold := Color(p.ui_gold)
 	var b := TriBatch.new()
 	var chips := {} # position -> [text, colour]
+	var tolls := {} # position -> harm from hexes and conditions
 	var hurt := 0
 	var healed := 0
 	for e in _preview:
@@ -509,6 +596,15 @@ func _draw_marks() -> void:
 					_mark(b, _px(e.at), Color(p.blocked), 1.0)
 			"hero_move":
 				_mark(b, _px(e.to), gold, 1.0)
+			"nudge", "destroy":
+				_mark(b, _px(e.at), gold, 1.0)
+			"bolt":
+				b.line(_px(e.at), _px(e.to), 3, Color(p.lightning))
+			"hurt":
+				if e.cause != "shot":
+					tolls[_px(e.at)] = tolls.get(_px(e.at), 0) + e.dealt
+			"hero_hurt":
+				hurt += e.dealt
 			"enemy_attack":
 				_mark(b, _views[e.uid].position, Color(p.blocked), 1.0)
 				hurt += e.dealt
@@ -519,6 +615,9 @@ func _draw_marks() -> void:
 				elif e.dealt > 0:
 					chips[_px(e.to)] = ["-%d" % e.dealt, Color(p.ui_text)]
 	b.draw(_marks)
+	_draw_incoming()
+	for at: Vector2 in tolls:
+		Fx.text(_marks, at + Vector2(-hex_size * 0.55, -hex_size * 0.3), "-%d" % tolls[at], 20, Color(p.fire))
 	for at: Vector2 in chips:
 		Fx.text(_marks, at + Vector2(hex_size * 0.55, -hex_size * 0.3), chips[at][0], 20, chips[at][1])
 	var words: PackedStringArray = []

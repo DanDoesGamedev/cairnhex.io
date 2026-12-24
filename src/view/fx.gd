@@ -64,6 +64,46 @@ static func shatter(parent: Node2D, at: Vector2, size: float, colors: Array[Colo
 		tween.chain().tween_callback(shard.queue_free)
 
 
+# A hex outline that swells and fades.
+static func pulse(parent: Node2D, at: Vector2, corners: PackedVector2Array, color: Color) -> void:
+	var n := Node2D.new()
+	n.position = at
+	n.z_index = 2
+	n.draw.connect(func() -> void:
+		var b := TriBatch.new()
+		b.poly(corners, Color(color, 0.4), Color(color, 0.1))
+		b.polyline(corners, 4, color, true)
+		b.draw(n))
+	parent.add_child(n)
+	var tween := n.create_tween().set_parallel()
+	tween.tween_property(n, "scale", Vector2(1.15, 1.15), 0.35)
+	tween.tween_property(n, "modulate:a", 0.0, 0.35)
+	tween.chain().tween_callback(n.queue_free)
+
+
+# A jagged bolt from one hex to another. From a hex to itself, it comes down from above.
+static func bolt(parent: Node2D, from: Vector2, to: Vector2, color: Color) -> void:
+	if from.is_equal_approx(to):
+		from = to + Vector2(12, -90)
+	var pts := PackedVector2Array([from])
+	var side := (to - from).orthogonal().normalized()
+	for i in range(1, 6):
+		pts.append(from.lerp(to, i / 6.0) + side * randf_range(-9, 9))
+	pts.append(to)
+	var n := Node2D.new()
+	n.z_index = 3
+	n.draw.connect(func() -> void:
+		var b := TriBatch.new()
+		b.polyline(pts, 11, Color(color, 0.3))
+		b.polyline(pts, 5, color)
+		b.polyline(pts, 2, Color.WHITE)
+		b.draw(n))
+	parent.add_child(n)
+	var tween := n.create_tween()
+	tween.tween_property(n, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
+	tween.tween_callback(n.queue_free)
+
+
 static func flash(n: Node2D) -> void:
 	n.modulate = Color(2.5, 2.5, 2.5)
 	n.create_tween().tween_property(n, "modulate", Color.WHITE, 0.12)

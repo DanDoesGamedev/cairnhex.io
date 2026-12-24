@@ -6,13 +6,32 @@ extends RefCounted
 
 static func cell(c: Cell, data: Dictionary) -> Dictionary:
 	if c.occupant.get("kind") == "enemy":
-		return unit(c.occupant, data)
+		var info := unit(c.occupant, data)
+		info.tags.append_array(ground_tags(c, data))
+		return info
 	var s: Dictionary = data.strings.info
 	if c.occupant.get("kind") == "pickup":
 		var row: Dictionary = data.pickups[c.occupant.id]
-		return {"title": row.name, "sub": s.item, "text": row.text + " " + s.item_hp.format({"hp": c.occupant.hp}), "stats": [], "tags": []}
+		var title: String = s.coins.format(c.occupant) if c.occupant.has("amount") else row.name
+		return {"title": title, "sub": s.item, "text": row.text + " " + s.item_hp.format({"hp": c.occupant.hp}), "stats": [], "tags": ground_tags(c, data)}
 	var ground: Dictionary = data.terrain[c.terrain]
+	if c.modifier != "":
+		var mod: Dictionary = data.modifiers[c.modifier]
+		return {"title": mod.name, "sub": ground.name, "text": "%s %s" % [mod.text, mod.detail], "stats": [], "tags": []}
 	return {"title": ground.name, "sub": s.terrain, "text": ground.text, "stats": [], "tags": []}
+
+
+# The modifier under whoever stands there.
+static func ground_tags(c: Cell, data: Dictionary) -> Array[Dictionary]:
+	if c.modifier == "":
+		return []
+	var mod: Dictionary = data.modifiers[c.modifier]
+	return [{"icon": mod.id, "title": mod.name, "value": mod.name, "text": mod.text, "detail": mod.detail, "color": mod.id}]
+
+
+static func gold(hero: Dictionary, data: Dictionary) -> Dictionary:
+	var s: Dictionary = data.strings.info
+	return {"icon": "coin", "title": s.gold, "value": str(hero.gold), "text": s.gold_text.format(hero), "detail": s.gold_detail, "color": "treasure"}
 
 
 static func unit(u: Dictionary, data: Dictionary) -> Dictionary:
@@ -39,6 +58,9 @@ static func unit(u: Dictionary, data: Dictionary) -> Dictionary:
 		var t: Dictionary = data.traits[id]
 		var x := {"x": int(row.traits[id])}
 		tags.append({"icon": t.icon, "title": t.name.format(x), "value": t.name.format(x), "text": t.text.format(x), "detail": t.detail, "color": "ui_muted"})
+	for id: String in row.get("abilities", []):
+		var a: Dictionary = data.abilities[id]
+		tags.append({"icon": a.icon, "title": a.name, "value": a.name, "text": a.text, "detail": a.detail, "color": "threat"})
 	tags.append_array(conditions(u, data))
 	return {
 		"title": row.name, "sub": data.strings.info.level.format({"level": u.level}), "text": row.text,
@@ -70,7 +92,7 @@ static func conditions(u: Dictionary, data: Dictionary) -> Array[Dictionary]:
 	for c: Dictionary in u.conditions:
 		var row: Dictionary = data.conditions[c.id]
 		var left: String = data.strings.info.turns.format({"turns": c.turns})
-		tips.append({"icon": row.icon, "title": row.name, "value": str(int(c.turns)), "text": "%s %s." % [row.text, left], "detail": "", "color": "heal" if row.good else "threat"})
+		tips.append({"id": c.id, "icon": row.icon, "title": row.name, "value": str(int(c.turns)), "text": "%s %s." % [row.text, left], "detail": "", "color": row.get("color", "heal" if row.good else "threat")})
 	return tips
 
 

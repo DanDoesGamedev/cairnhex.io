@@ -25,7 +25,9 @@ func test_every_event_has_words() -> String:
 	var seen := {}
 	for seed_value in 30:
 		var c := Fixture.ctx({"grow_at": {"2": 2, "3": 3}}, seed_value + 1)
+		c.data.enemies.ember.min_threat = 0
 		var b := Board.generate(2, c)
+		b.hero.hp = 200 if seed_value % 2 == 0 else 20 # half of the runs last
 		var pick := RandomNumberGenerator.new()
 		pick.seed = seed_value
 		for n in 120:
@@ -34,7 +36,7 @@ func test_every_event_has_words() -> String:
 				return "unfilled: " + LogFormatter.line(ev, c.data)
 			for e in ev:
 				seen[e.type] = true
-	for type: String in ["bump", "kill", "enemy_attack", "shot", "shatter", "crack", "pickup", "grow", "hero_died", "blocked", "round", "condition"]:
+	for type: String in ["bump", "kill", "enemy_attack", "shot", "shatter", "crack", "pickup", "grow", "hero_died", "blocked", "round", "condition", "hero_hurt", "gold", "destroy", "fuse", "blast", "trigger", "bolt", "drop"]:
 		if not seen.has(type):
 			return "never saw " + type
 	return ""

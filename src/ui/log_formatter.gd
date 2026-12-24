@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay"]
+const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge"]
 
 
 # "" when nothing worth telling happened.
@@ -11,8 +11,11 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var hits := events.filter(func(e: Dictionary) -> bool: return e.type == "enemy_attack")
 	var shots := events.filter(func(e: Dictionary) -> bool: return e.type == "shot" and e.dealt > 0 and e.hit == "hero")
+	var blasts := {} # uid of a hex that blew up: its own death and hole go without saying
 	for e in events:
-		if e.type in SILENT:
+		if e.type == "blast":
+			blasts[e.uid] = true
+		if e.type in SILENT or (e.type in ["kill", "destroy"] and blasts.has(e.uid)):
 			continue
 		if e.type == "round" and not e.rose:
 			continue
@@ -42,8 +45,14 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 				else:
 					key = "shot_hero_many" if shots.size() > 1 else "shot_hero"
 			"kill":
-				if e.by == "shot":
-					key = "kill_shot"
+				if e.cause != "hero":
+					key = {"shot": "kill_shot", "hole": "kill_hole"}.get(e.cause, "kill_other")
+			"fuse":
+				if e.left == 0: # the blast says it
+					continue
+			"condition":
+				if e.uid >= 0:
+					key = "condition_enemy"
 			"crack":
 				if e.cleared:
 					key = "crack_cleared"
@@ -55,6 +64,8 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 		var words := e.duplicate()
 		if e.has("enemy"):
 			words.enemy = data.enemies[e.enemy].name
+		if e.has("cause"):
+			words.cause = cause(e.cause, data)
 		if e.has("pickup"):
 			words.pickup = data.pickups[e.pickup].name
 		if e.has("condition"):
@@ -65,6 +76,16 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 			words.dealt = all.reduce(func(sum: int, hit: Dictionary) -> int: return sum + hit.dealt, 0)
 		parts.append(String(strings.events[key]).format(words))
 	return " ".join(parts)
+
+
+# How to name whatever hurt someone: "the Skeleton", "poison".
+static func cause(id: String, data: Dictionary) -> String:
+	if data.enemies.has(id):
+		return "the " + data.enemies[id].name
+	for table: String in ["modifiers", "conditions", "abilities", "terrain"]:
+		if data[table].has(id):
+			return data[table][id].cause
+	return id
 
 
 static func _bump(e: Dictionary, data: Dictionary) -> String:

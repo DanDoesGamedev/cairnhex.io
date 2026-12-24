@@ -72,6 +72,7 @@ func setup(l: Layout) -> void:
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.clip_text = true # or the label grows to fit its first, zero-width layout
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # the log has the rest
 
 	_menu_button.tooltip_text = _s.menu
 	_menu_button.pressed.connect(func() -> void: _open(_menu))
@@ -159,8 +160,8 @@ func show_preview(events: Array[Dictionary]) -> void:
 
 
 func show_death(board: Board) -> void:
-	_death_cause.text = _s.died_by.format({"enemy": Data.tables.enemies[_killer].name})
-	_death_stats.text = _s.died_stats.format({"turn": board.turn, "threat": board.threat, "kills": board.hero.kills})
+	_death_cause.text = _s.died_by.format({"cause": LogFormatter.cause(_killer, Data.tables)})
+	_death_stats.text = _s.died_stats.format({"turn": board.turn, "threat": board.threat, "kills": board.hero.kills, "gold": board.hero.gold})
 	_open(_death)
 
 
@@ -188,11 +189,10 @@ func _show_board(board: Board) -> void:
 	for old in _state.get_children():
 		old.free()
 	var shown: Array[Dictionary] = [Describe.damage(board.hero, "melee", Data.tables)]
-	for tip: Dictionary in Describe.unit(board.hero, Data.tables).tags:
-		if tip.icon == "plate":
-			shown.append(tip)
+	shown.append(Describe.gold(board.hero, Data.tables))
 	for tip in Describe.conditions(board.hero, Data.tables):
-		tip.value = ""
+		if not Data.tables.conditions[tip.id].get("stacks", false):
+			tip.value = ""
 		shown.append(tip)
 	for tip in shown:
 		var chip := Chip.new(tip)
@@ -269,6 +269,7 @@ func _place() -> void:
 			foot -= _pad.custom_minimum_size.y + m
 			_put(_pad, x + (side - _pad.custom_minimum_size.x) / 2.0, foot, _pad.custom_minimum_size.x, _pad.custom_minimum_size.y)
 		_put(_inventory, x, m, side, foot - m * 2)
+	_hint.max_lines_visible = 3 if landscape else 2
 	_name.add_theme_font_size_override("font_size", 14 if _name.size.x < 125 else 18)
 	for bar: Panel in [_top, _hint_panel, _bottom]:
 		bar.theme_type_variation = "" if landscape else "Bar"

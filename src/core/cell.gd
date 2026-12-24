@@ -14,7 +14,7 @@ func _init(id: int, t := "floor") -> void:
 
 
 func blocks(data: Dictionary) -> bool:
-	return data.terrain[terrain].blocks
+	return data.terrain[terrain].blocks or (modifier != "" and data.modifiers[modifier].get("blocks", false))
 
 
 func has_enemy() -> bool:
@@ -22,7 +22,7 @@ func has_enemy() -> bool:
 
 
 func spawn_event(at: Vector2i, offset: Vector2i) -> Dictionary:
-	return {"type": "spawn", "uid": uid, "at": at, "offset": offset, "terrain": terrain, "occupant": occupant.duplicate(true)}
+	return {"type": "spawn", "uid": uid, "at": at, "offset": offset, "terrain": terrain, "modifier": modifier, "occupant": occupant.duplicate(true)}
 
 
 func snapshot() -> Dictionary:

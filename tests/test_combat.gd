@@ -220,7 +220,7 @@ func test_no_strength_no_fists() -> String:
 
 func test_rounds_raise_threat() -> String:
 	var c := Fixture.ctx()
-	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0}]
+	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0, "modifier_chance": 0.0, "modifiers": {"fire": 1}}]
 	var b := Fixture.open_board(c)
 	for i in 65:
 		var ev := Turn.resolve(b, E if i % 2 == 0 else Hex.Dir.W, c)
@@ -402,7 +402,7 @@ func test_random_runs_stay_playable() -> String:
 			var had := 0
 			for h: Vector2i in before.cells:
 				had += int(not before.cells[h].occupant.is_empty())
-			var gone := Fixture.count(ev, "kill") + Fixture.count(ev, "shatter") + Fixture.count(ev, "pickup")
+			var gone := Fixture.count(ev, "kill") + Fixture.count(ev, "shatter") + Fixture.count(ev, "pickup") - Fixture.count(ev, "drop")
 			var now := 0
 			for h in b.cells:
 				var cell := b.cells[h]

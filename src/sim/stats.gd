@@ -67,15 +67,33 @@ static func trait_value(unit: Dictionary, id: String, data: Dictionary) -> int:
 	return int(row(unit, data).traits.get(id, 0))
 
 
-static func add_condition(unit: Dictionary, id: String, data: Dictionary) -> void:
-	unit.conditions = unit.conditions.filter(func(c: Dictionary) -> bool: return c.id != id)
-	unit.conditions.append({"id": id, "turns": int(data.conditions[id].turns), "fresh": true})
+# Most conditions start again; those with `stacks` add up instead. turns -1: the row's own number.
+static func add_condition(unit: Dictionary, id: String, data: Dictionary, turns := -1) -> void:
+	var row: Dictionary = data.conditions[id]
+	if turns < 0:
+		turns = int(row.turns)
+	for c: Dictionary in unit.conditions:
+		if c.id == id:
+			c.turns = mini(int(row.max), c.turns + turns) if row.get("stacks", false) else turns
+			c.fresh = c.fresh or not row.has("damage") # topping up must not put off the damage
+			return
+	unit.conditions.append({"id": id, "turns": turns, "fresh": true})
+
+
+# [condition, damage] for each that hurts this turn. Stacking ones hurt more the longer they have left.
+static func condition_damage(unit: Dictionary, data: Dictionary) -> Array[Array]:
+	var hits: Array[Array] = []
+	for c: Dictionary in unit.conditions:
+		var row: Dictionary = data.conditions[c.id]
+		if row.has("damage") and not c.fresh:
+			hits.append([c.id, int(row.damage) * (int(c.turns) if row.get("stacks", false) else 1)])
+	return hits
 
 
 # End of a turn: regen, then conditions run down. Returns the health gained.
 static func tick(unit: Dictionary, data: Dictionary) -> int:
 	unit.regen += value(unit, "regen", data)
-	var gained := mini(unit.regen / 10, max_hp(unit, data) - unit.hp)
+	var gained := clampi(unit.regen / 10, 0, maxi(0, max_hp(unit, data) - unit.hp))
 	unit.regen %= 10
 	unit.hp += gained
 	for c: Dictionary in unit.conditions:

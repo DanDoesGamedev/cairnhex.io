@@ -9,6 +9,8 @@ var steps := Vector2i.ZERO # sum of directions taken; drives the 4-direction zig
 var hero := {} # a Stats unit, plus kills
 var turn := 0
 var threat := 1 # goes up by one each round
+# The hex that slides in next for each direction, so the player can be shown it. line_shift only.
+var incoming: Dictionary[int, Cell] = {}
 # Owned by the board (not static) so the same seed and inputs always give the same events.
 var next_uid := 1
 
@@ -18,8 +20,10 @@ static func generate(board_radius: int, ctx: Dictionary) -> Board:
 	b.radius = board_radius
 	b.hero = Stats.new_unit("hero", ctx.data.heroes.bladebound)
 	b.hero.kills = 0
+	b.hero.gold = 0
 	for h in Hex.all_in_radius(board_radius):
 		b.cells[h] = b.new_cell("floor") if h == Vector2i.ZERO else HexGen.make_cell(b, h, ctx)
+	HexGen.roll_incoming(b, ctx)
 	return b
 
 
@@ -33,9 +37,12 @@ func snapshot() -> Dictionary:
 	var cs := {}
 	for h in cells:
 		cs[h] = cells[h].snapshot()
+	var next := {}
+	for dir in incoming:
+		next[dir] = incoming[dir].snapshot()
 	return {
 		"radius": radius, "cells": cs, "hero_at": hero_at, "steps": steps, "hero": hero.duplicate(true),
-		"turn": turn, "threat": threat, "next_uid": next_uid,
+		"turn": turn, "threat": threat, "next_uid": next_uid, "incoming": next,
 	}
 
 
@@ -50,4 +57,6 @@ static func from_snapshot(s: Dictionary) -> Board:
 	b.next_uid = s.next_uid
 	for h: Vector2i in s.cells:
 		b.cells[h] = Cell.from_snapshot(s.cells[h])
+	for dir: int in s.incoming:
+		b.incoming[dir] = Cell.from_snapshot(s.incoming[dir])
 	return b

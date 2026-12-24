@@ -1,4 +1,6 @@
 [
   { "id": "webbed",  "name": "Webbed",  "good": false, "icon": "web",  "turns": 3,  "text": "25% less likely to hit.", "stats": { "accuracy": -25 } },
-  { "id": "mending", "name": "Mending", "good": true,  "icon": "plus", "turns": 10, "text": "Heals 4 health over a round.", "stats": { "regen": 4 } }
+  { "id": "mending", "name": "Mending", "good": true,  "icon": "plus", "turns": 10, "text": "Heals 4 health over a round.", "stats": { "regen": 4 } },
+  { "id": "poisoned", "name": "Poisoned", "good": false, "icon": "skull", "color": "poison", "cause": "poison", "turns": 2, "max": 10, "stacks": true, "damage": 1, "text": "Loses 1 health for every turn left, each turn.", "stats": {} },
+  { "id": "burning",  "name": "Burning",  "good": false, "icon": "flame", "color": "fire", "cause": "the flames", "turns": 2, "damage": 1, "text": "Loses 1 health each turn.", "stats": {} }
 ]

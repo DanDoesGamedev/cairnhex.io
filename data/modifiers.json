@@ -1,0 +1,18 @@
+[
+  { "id": "poison", "name": "Poison", "cause": "poison", "art": "mod_poison",
+    "text": "Step on it, or slide it under someone, and they are poisoned.", "detail": "Poisoned 2: loses 2 health, then 1. More poison adds up, to 10. Hitting an enemy that stands on it poisons it too.",
+    "rules": [ { "on": ["enter", "under", "bump"], "effects": [ { "op": "condition", "condition": "poisoned", "turns": 2 } ] } ] },
+  { "id": "fire", "name": "Fire", "cause": "the fire", "art": "mod_fire",
+    "text": "Burns everything next to it for 1 at the end of each turn.", "detail": "Whoever steps on it, or has it slid under them, burns for 2 turns. Items next to it burn up too.",
+    "rules": [ { "on": ["enter", "under"], "effects": [ { "op": "condition", "condition": "burning", "turns": 2 } ] },
+               { "on": ["turn_end"], "effects": [ { "op": "damage", "amount": 1 } ] } ] },
+  { "id": "lightning", "name": "Lightning", "cause": "lightning", "art": "mod_lightning", "spent": true,
+    "text": "Step on it and a bolt hits the nearest enemy for 3, then jumps to one more.", "detail": "Reaches 2 hexes each time, and works once. Sliding it under an enemy, or hitting one that stands on it, sets it off too. It never hurts you.",
+    "rules": [ { "on": ["enter", "under", "bump"], "effects": [ { "op": "bolt", "amount": 3, "reach": 2, "jumps": 1 } ] } ] },
+  { "id": "stone", "name": "Cracked stone", "cause": "the pit", "art": "mod_stone", "blocks": true,
+    "text": "Blocks the way. Bump it and it caves in, leaving a hole.", "detail": "Slide it under an enemy and they fall in, gold and all.",
+    "rules": [ { "on": ["bump", "under"], "effects": [ { "op": "destroy" } ] } ] },
+  { "id": "treasure", "name": "Treasure", "cause": "treasure", "art": "mod_treasure", "spent": true,
+    "text": "Step on it for 3 to 6 gold.", "detail": "Only you can open it.",
+    "rules": [ { "on": ["enter"], "effects": [ { "op": "gold", "amount": [3, 6] } ] } ] }
+]
