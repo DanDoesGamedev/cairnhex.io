@@ -7,6 +7,10 @@ var _last_dir := -1
 var _last_move_ms := 0
 var _moves := 0
 var _blocked := 0
+var _turns := 0 # moves that weren't blocked
+var _matches := 0
+var _match_turns := 0 # turns with at least one match
+var _best_combo := 0
 var _reversals := 0
 var _stats_from_ms := 0
 
@@ -36,6 +40,8 @@ func _ready() -> void:
 	_input.preview_changed.connect(_on_preview)
 	_input.inspected.connect(_on_inspected)
 	_input.dev_toggled.connect(_dev.toggle)
+	_input.tapped_hero.connect(_view.skip)
+	_view.coin_target = _hud.gold_at
 	_view.finished.connect(_on_slide_finished)
 	_hud.setup(_layout)
 	_hud.selection_changed.connect(_view.select)
@@ -84,6 +90,8 @@ func _on_direction(dir: int) -> void:
 	if _view.playing:
 		if _queued < 0:
 			_queued = dir
+		if Data.tunables.tap_skips:
+			_view.skip()
 		return
 	if board.hero.hp <= 0:
 		return
@@ -94,6 +102,13 @@ func _on_direction(dir: int) -> void:
 		return
 	if events[0].type == "blocked":
 		_blocked += 1
+	else:
+		_turns += 1
+	var matched := events.filter(func(e: Dictionary) -> bool: return e.type == "match")
+	_matches += matched.size()
+	if not matched.is_empty():
+		_match_turns += 1
+		_best_combo = maxi(_best_combo, matched[-1].combo)
 	_hud.on_turn(events, board)
 	_dev.log_turn(events)
 	_view.play(events)
@@ -153,6 +168,10 @@ func _on_dev_action(action: String) -> void:
 		"reset_stats":
 			_moves = 0
 			_blocked = 0
+			_turns = 0
+			_matches = 0
+			_match_turns = 0
+			_best_combo = 0
 			_reversals = 0
 			_stats_from_ms = Time.get_ticks_msec()
 
@@ -177,6 +196,7 @@ func _readout() -> String:
 		"Turn %d   Threat %d   Hex %d px%s" % [board.turn, board.threat, hex_width,
 			" (too small to tap)" if hex_width < Data.tunables.min_hex_width_px else ""],
 		"Moves %d   Blocked %d   Reversals %d (%.1f/min)" % [_moves, _blocked, _reversals, _reversals / minutes if _moves > 0 else 0.0],
+		"Matches %d   %.1f per 10 turns   %d%% of turns   Best combo x%d" % [_matches, _matches * 10.0 / maxi(1, _turns), roundi(_match_turns * 100.0 / maxi(1, _turns)), _best_combo],
 	]
 	return "\n".join(lines)
 

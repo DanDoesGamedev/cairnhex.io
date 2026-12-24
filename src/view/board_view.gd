@@ -4,6 +4,9 @@ extends Node2D
 
 signal finished
 
+# Where flying coins go, as a point on screen. Set by whoever draws the gold counter.
+var coin_target := Callable()
+
 const GAP := 0.97 # tiles are drawn slightly small, leaving a dark seam
 
 var playing := false
@@ -19,6 +22,9 @@ var _lock := Node2D.new()
 var _flash := Node2D.new()
 var _hero: HeroView
 var _tween: Tween
+var _pace := 1.0 # what this turn's durations are multiplied by
+var _skipping := false
+var _callout: Node2D
 var _marks := Node2D.new()
 var _preview: Array[Dictionary] = []
 var _danger := Node2D.new() # hatching on hexes a ranged enemy is about to fire along
@@ -80,58 +86,28 @@ func show_board(board: Board) -> void:
 	_world.position = _camera(board.hero_at)
 
 
-const SLIDE := ["move", "spawn", "despawn", "hero_move", "stay"]
-const BURST := ["trigger", "bolt", "hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "destroy", "gold", "condition", "regen", "fuse", "blast", "crumble"]
-
-
 func play(events: Array[Dictionary]) -> void:
 	if events.is_empty():
 		return
 	playing = true
 	clear_preview()
 	_danger.hide()
-	var slide: Array[Dictionary] = [] # played together
-	var volley: Array[Array] = [] # shots in a row fly together; each with what it did to its target
-	for i in events.size():
-		var e := events[i]
-		if not slide.is_empty() and not e.type in SLIDE:
-			await _play_slide(slide)
-			slide = []
-		if e.type in SLIDE:
-			slide.append(e)
-		elif e.type == "shot":
-			volley.append([e])
-			continue
-		elif e.get("cause") == "shot" and not volley.is_empty() and e.type != "hero_died":
-			volley[-1].append(e)
-			continue
-		if not volley.is_empty():
-			await _play_volley(volley)
-			volley = []
-		if e.type in BURST:
-			_play_burst(e)
-			if e.type in ["hurt", "hero_hurt", "destroy"] and not (i + 1 < events.size() and _same_blow(e, events[i + 1])):
-				await get_tree().create_timer(Data.tunables.effect_ms / 1000.0).timeout
-			continue
-		match e.type:
-			"blocked", "crack", "nudge":
-				await _play_nudge(e)
-			"bump", "enemy_attack":
-				await _play_blows(e)
-			"pickup":
-				_play_pickup(e)
-			"round":
-				if e.rose:
-					_say(Vector2(0, -hex_size), "%s %d" % [Data.tables.strings.threat, e.threat], "threat")
-			"grow": # always last: the rest of the events are the new ring
-				await _play_grow(events.slice(i + 1))
-				break
-	await _play_slide(slide)
-	await _play_volley(volley)
+	var beats := Sequencer.beats(events, Data.tunables)
+	_pace = Sequencer.pace(beats, Data.tunables)
+	_skipping = _pace == 0.0
+	for beat in beats:
+		if not _skipping:
+			await _play_beat(beat)
+	if _skipping:
+		show_board(_board)
+		finished.emit()
+		return
 	if _board.hero.hp <= 0:
 		_tween = create_tween()
 		_tween.tween_property(_hero, "modulate:a", 0.0, 0.4)
 		await _tween.finished
+	if _skipping: # during the fade
+		show_board(_board)
 	for h in _board.cells:
 		var v: HexView = _views.get(_board.cells[h].uid)
 		if v and v.token:
@@ -141,9 +117,79 @@ func play(events: Array[Dictionary]) -> void:
 	finished.emit()
 
 
-# Harm from one cause lands together instead of queueing up.
-func _same_blow(e: Dictionary, next: Dictionary) -> bool:
-	return next.type in ["hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "destroy"] and next.get("cause", e.get("cause")) == e.get("cause")
+# Jumps to the end of the turn. The current beat is run through at once rather than killed, because
+# code left waiting on a killed tween is never freed.
+func skip() -> void:
+	_skipping = playing
+	while _skipping and playing and _tween.is_valid(): # play() clears `_skipping` for a queued move
+		_tween.custom_step(1000.0)
+
+
+func _play_beat(beat: Dictionary) -> void:
+	var events: Array[Dictionary] = beat.events
+	match beat.kind:
+		"slide":
+			await _play_slide(events)
+		"volley":
+			await _play_volley(events)
+		"burst":
+			for e in events:
+				_play_burst(e)
+			await _wait(beat.ms)
+		"nudge":
+			await _play_nudge(events[0])
+		"blows":
+			await _play_blows(events[0])
+		"pickup":
+			_play_pickup(events[0])
+		"match":
+			_play_match(events[0])
+			await _wait(beat.ms)
+		"round":
+			if events[0].rose:
+				_say(Vector2(0, -hex_size), "%s %d" % [Data.tables.strings.threat, events[0].threat], "threat")
+		"grow":
+			await _play_grow(events)
+
+
+# Every pause and tween of a turn goes through `_tween`, so skip() can stop it.
+func _wait(ms: float) -> void:
+	if ms > 0:
+		_tween = create_tween()
+		_tween.tween_interval(ms * _pace / 1000.0)
+		await _tween.finished
+
+
+# The group lights up as one shape, throws off its own kind of sparks, and calls out a combo.
+func _play_match(e: Dictionary) -> void:
+	var row := _match_art(e)
+	Fx.outline(_world, Hex.outline(e.cells, hex_size, pointy), Color(row.color))
+	if row.has("burst"):
+		for at: Vector2i in e.cells:
+			Fx.burst(_world, _px(at), Color(row.color), row.burst, 0.5 if _calm else 1.0)
+	if e.combo > 1:
+		if is_instance_valid(_callout):
+			_callout.queue_free() # one at a time
+		var top := -position.y + _zone.position.y + 40.0
+		var above := -hex_size * (1.5 * _board.radius + 1.0) - 16.0
+		_callout = Fx.callout(_world, Vector2(0, maxf(top, above)) - _world.position, Data.tables.strings.combo.format(e), _calm)
+	else:
+		Fx.number(_world, _above(e.cells), Data.tables.strings.match, Color(row.color).lightened(0.6))
+
+
+# Just over the topmost hex of a group, clear of the icons.
+func _above(cells: Array[Vector2i]) -> Vector2:
+	var top := _px(cells[0])
+	for at in cells:
+		if _px(at).y < top.y:
+			top = _px(at)
+	return top + Vector2(0, -hex_size * 0.72)
+
+
+# {color, burst} for whatever matched.
+func _match_art(e: Dictionary) -> Dictionary:
+	var row: Dictionary = Data.art.rows[Data.tables["terrain" if e.terrain else "modifiers"][e.id].art]
+	return {"color": row.palette.detail if e.terrain else row.palette.color}.merged({"burst": row.params.burst} if row.params.has("burst") else {})
 
 
 # Anything a hex, condition or ability does. Shows at once; play() decides how long to wait.
@@ -173,6 +219,8 @@ func _play_burst(e: Dictionary) -> void:
 			_views[e.uid].set_occupant(e.occupant)
 		"paint":
 			_views[e.uid].modifier = e.modifier
+		"flatten":
+			_views[e.uid].set_terrain(e.terrain, 0)
 		"destroy":
 			_views[e.uid].modifier = ""
 			_views[e.uid].set_terrain("hole", 0)
@@ -183,6 +231,9 @@ func _play_burst(e: Dictionary) -> void:
 		"gold":
 			_say(_px(e.at), "+%d" % e.amount, "treasure")
 			Fx.sparks(_world, _px(e.at), Color(p.treasure))
+			if coin_target.is_valid():
+				var to: Vector2 = _world.get_global_transform_with_canvas().affine_inverse() * coin_target.call()
+				Fx.coins(_world, _px(e.at), to, mini(e.amount, 6 if _calm else 12), Color(p.treasure))
 		"condition":
 			var row: Dictionary = Data.tables.conditions[e.condition]
 			var at := _px(e.at) if e.uid >= 0 else _hero.position
@@ -253,10 +304,8 @@ func desync() -> String:
 
 
 func _play_slide(events: Array[Dictionary]) -> void:
-	if events.is_empty():
-		return
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	var t: float = Data.tunables.shift_ms / 1000.0
+	var t: float = Data.tunables.shift_ms * _pace / 1000.0
 	_tween.tween_interval(t)
 	_hand_over(events, t)
 	for e in events:
@@ -341,7 +390,7 @@ func _say(at: Vector2, words: String, color: String) -> void:
 
 # Moves `n` a little towards `to` and back, calling `on_hit` at the far end.
 func _lunge(n: Node2D, home: Vector2, to: Vector2, on_hit: Callable) -> void:
-	var t: float = Data.tunables.blocked_ms / 2000.0
+	var t: float = Data.tunables.blocked_ms * _pace / 2000.0
 	_tween = create_tween()
 	_tween.tween_property(n, "position", home + (to - home).normalized() * Data.tunables.blocked_nudge_px, t)
 	if on_hit.is_valid():
@@ -390,10 +439,15 @@ func _play_pickup(e: Dictionary) -> void:
 	_say(_px(e.at), "+%d" % e.amount, {"heal": "heal", "armour": "armour", "gold": "treasure"}.get(e.op, "ui_gold"))
 
 
-# Every shooter fires at once. A shot that hits nothing flies off the board.
-func _play_volley(volley: Array[Array]) -> void:
-	if volley.is_empty():
-		return
+# Every shooter fires at once. A shot that hits nothing flies off the board. Each `shot` is followed by
+# what it did.
+func _play_volley(events: Array[Dictionary]) -> void:
+	var volley: Array[Array] = []
+	for e in events:
+		if e.type == "shot":
+			volley.append([e])
+		else:
+			volley[-1].append(e)
 	_tween = create_tween().set_parallel()
 	for shot in volley:
 		var e: Dictionary = shot[0]
@@ -402,7 +456,7 @@ func _play_volley(volley: Array[Array]) -> void:
 		var to := _px(e.to)
 		if e.hit == "":
 			to += _px(Hex.DIRS[e.dir]) * 0.6
-		var t: float = maxf(1.0, from.distance_to(to) / (hex_size * 1.73)) * Data.tunables.shot_ms_per_hex / 1000.0
+		var t: float = maxf(1.0, from.distance_to(to) / (hex_size * 1.73)) * Data.tunables.shot_ms_per_hex * _pace / 1000.0
 		var ball := Node2D.new()
 		ball.position = from
 		ball.z_index = 3
@@ -444,14 +498,14 @@ func _play_grow(ring: Array[Dictionary]) -> void:
 	show_board(_board)
 	playing = true
 	var cfg: Dictionary = Data.tunables
-	var zoom: float = cfg.grow_zoom_ms / 1000.0
+	var zoom: float = cfg.grow_zoom_ms * _pace / 1000.0
 	scale = Vector2.ONE * before / hex_size
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "scale", Vector2.ONE, zoom)
 	for i in ring.size():
 		var v := _views[ring[i].uid]
 		v.modulate.a = 0.0
-		_tween.tween_method(_flip.bind(v, _px(ring[i].at)), 0.0, 1.0, cfg.grow_flip_ms / 1000.0).set_delay(zoom * 0.6 + i * cfg.grow_step_ms / 1000.0)
+		_tween.tween_method(_flip.bind(v, _px(ring[i].at)), 0.0, 1.0, cfg.grow_flip_ms * _pace / 1000.0).set_delay(zoom * 0.6 + i * cfg.grow_step_ms * _pace / 1000.0)
 	await _tween.finished
 
 
@@ -574,6 +628,7 @@ func _draw_marks() -> void:
 	var gold := Color(p.ui_gold)
 	var b := TriBatch.new()
 	var chips := {} # position -> [text, colour]
+	var matched: Array[Dictionary] = []
 	var tolls := {} # position -> harm from hexes and conditions
 	var hurt := 0
 	var healed := 0
@@ -598,6 +653,11 @@ func _draw_marks() -> void:
 				_mark(b, _px(e.to), gold, 1.0)
 			"nudge", "destroy":
 				_mark(b, _px(e.at), gold, 1.0)
+			"match":
+				var color := Color(_match_art(e).color)
+				for side in Hex.outline(e.cells, hex_size, pointy):
+					b.line(side[0], side[1], 5, color)
+				matched.append(e)
 			"bolt":
 				b.line(_px(e.at), _px(e.to), 3, Color(p.lightning))
 			"hurt":
@@ -616,6 +676,8 @@ func _draw_marks() -> void:
 					chips[_px(e.to)] = ["-%d" % e.dealt, Color(p.ui_text)]
 	b.draw(_marks)
 	_draw_incoming()
+	for e in matched:
+		_draw_match_label(e)
 	for at: Vector2 in tolls:
 		Fx.text(_marks, at + Vector2(-hex_size * 0.55, -hex_size * 0.3), "-%d" % tolls[at], 20, Color(p.fire))
 	for at: Vector2 in chips:
@@ -626,6 +688,17 @@ func _draw_marks() -> void:
 	if hurt > 0:
 		words.append("-%d" % hurt)
 	Fx.text(_marks, _hero.position + Vector2(0, -hex_size * 0.8), " ".join(words), 20, Color(p.threat if hurt > 0 else p.heal))
+
+
+# The hexes that will match, as they will be once they have slid into place.
+func _draw_match_label(e: Dictionary) -> void:
+	var s: Dictionary = Data.tables.strings
+	for at: Vector2i in e.cells:
+		if not e.terrain and _board.cells[at].modifier != e.id:
+			_marks.draw_set_transform(_px(at))
+			HexPainter.draw_modifier(_marks, hex_size * GAP, Data.art.rows[Data.tables.modifiers[e.id].art], pointy)
+	_marks.draw_set_transform(Vector2.ZERO)
+	Fx.text(_marks, _above(e.cells), s.combo.format(e) if e.combo > 1 else s.match, 22, Color(_match_art(e).color).lightened(0.6))
 
 
 func _mark(b: TriBatch, at: Vector2, color: Color, alpha: float) -> void:

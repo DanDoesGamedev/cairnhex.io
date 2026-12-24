@@ -46,11 +46,10 @@ A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and 
    - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
    - **Cracked stone:** the bump caves it in and leaves a hole. No slide.
    - **Hole:** the hero steps in and the line behind closes the gap. Nothing beyond the hole moves.
-4. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
-5. End of turn, in this order: modifiers with `turn_end` (fire), lit fuses, conditions and regen (hero first).
-6. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5. The next incoming hexes are rolled.
-
-Matches and cascades (Stage 3) go between the slide and step 4.
+4. **Matches go off**, one at a time (see *Matches and combos*).
+5. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
+6. End of turn, in this order: modifiers with `turn_end` (fire), lit fuses, conditions and regen (hero first).
+7. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5. The next incoming hexes are rolled.
 
 **What a slide moves**
 
@@ -69,6 +68,7 @@ Nothing is ever pushed off the board. A mountain that slides under someone break
 | `under` | the hex slides under an enemy or item |
 | `bump` | the hero bumps the hex, or whoever stands on it (after the blows) |
 | `turn_end` | every turn |
+| `match` | it is part of a match; the effects run once for the whole group |
 
 | Modifier | Does |
 |---|---|
@@ -79,6 +79,32 @@ Nothing is ever pushed off the board. A mountain that slides under someone break
 | Treasure | enter: 3 to 6 gold. Works once |
 
 A condition starts to count the turn after it lands. Effects are the ops in `Effects.OPS`; a new op needs code, a new modifier doesn't.
+
+### Matches and combos (`src/sim/matches.gd`)
+
+Hexes with the same modifier match when they form the shape set by `match_shape`. Whoever stands on them doesn't matter. Cracked stone never matches.
+
+| `match_shape` | Matches |
+|---|---|
+| `trio` (default) | `match_min` or more touching, however they lie |
+| `triangle` | three that all touch each other |
+| `line` | `match_min` or more in a straight row |
+| `flower` | one hex and all six around it |
+| `either` | `line` or `flower` |
+
+| Match | Does |
+|---|---|
+| Poison | Poisoned 3 for every enemy on or next to the group |
+| Fire | 4 damage to everything on or next to the group, **the hero too** |
+| Lightning | 6 damage to every enemy on the group, then to the 2 nearest others |
+| Treasure | 5 to 8 gold for each hex |
+| Forest, Boulders, Pool | 1 gold for each hex; only with `match_scope` on `terrain_too` |
+
+- **Strength:** × (1 + `match_size_bonus` for each hex over `match_min`) × (1 + `combo_step` for each step of the combo).
+- **Afterwards** the modifiers are used up (`match_leaves`: `one` keeps the hex nearest the hero). `match_refill`: `regrow` rolls new ones in their place.
+- **Cascade:** the board is searched again after each match, at most `cascade_max` times. Each further match in the turn raises the **combo**; with `combo_window` above 0, so does a match within that many turns.
+- A new board or ring never holds a ready-made match.
+- The preview outlines what will match, so a match is always a choice.
 
 ### Gold and abilities
 
@@ -138,6 +164,8 @@ The last five show only when they differ from normal. Enemies gain a level every
 | `bolt` | `at`, `to` |
 | `hero_hurt` | `dealt`, `soaked`, `hp`, `armour`, `cause`: harm to the hero from anything but an attack |
 | `paint`, `destroy`, `crumble` | `uid`, `at`, and the new `modifier` or `terrain` |
+| `match` | `id`, `terrain` (is it ground, not a modifier), `cells[]`, `size`, `combo`: followed by what it did |
+| `flatten` | `uid`, `at`, `terrain`: matched ground is used up |
 | `drop`, `gold` | `uid`, `at`, `occupant` or `amount` |
 | `fuse`, `blast` | `uid`, `at`, `enemy`, `left` |
 | `nudge` | `at`, `dir`: a bump into a blocking modifier |
@@ -161,7 +189,7 @@ The last five show only when they differ from normal. Enemies gain a level every
 - `slide_all` (dev option) keeps the old rule: occupants always ride their hex and can leave the board.
 - Terrain with `blocks` and no `hits` can't be broken.
 - Two triggers on one hex: resolve in `data/tunables.json` → `resolve_order`.
-- Cascade guard: stop after `cascade_max` loops.
+- Cascade guard: stop after `cascade_max` matches.
 
 ## 3. Content as data
 
@@ -225,8 +253,16 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `dev_paint` | dev panel: inspecting a hex paints this modifier | `off` |
 | `enemy_level_every` | threat per extra enemy level | 4 |
 | `long_press_ms` | how long to hold to inspect | 400 |
-| `match_min` | cluster size for a match | 3 |
-| `cascade_max` | cascade loop guard | 8 |
+| `match_shape`, `match_min` | what counts as a match, and how many hexes it takes | `trio`, 3 |
+| `match_scope` | `modifier`, or `terrain_too` | `modifier` |
+| `match_leaves`, `match_refill` | what stays (`nothing`, `one`) and grows back (`none`, `regrow`) | `nothing`, `none` |
+| `match_size_bonus`, `combo_step` | extra strength for each hex over the minimum, and for each combo step | 0.5, 0.5 |
+| `combo_window` | turns a combo survives without a match (0: it ends with the turn) | 0 |
+| `cascade_max` | most matches in one turn, and the highest combo | 8 |
+| `modifier_rate` | multiplies `modifier_chance` | 1 |
+| `match_ms` | pause on each match | 300 |
+| `turn_budget_ms` | a longer turn is played faster to fit, down to 40% of its length | 900 |
+| `anim_speed`, `tap_skips` | animation speed (0: none); whether a move or tap finishes the turn being shown | 1, on |
 | `swipe_min_px` | swipe distance threshold | 24 |
 | `input_sense` | `walk` (go towards the swipe) or `push` (hexes slide along the swipe) | `walk` |
 | `recentre_every` | `line_shift`: bring the hero back to the middle every N moves (0 = never) | 0 |
@@ -253,6 +289,7 @@ Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board 
 | Icon's full popup | right-click, double-click or long press | long press or double tap |
 
 - **Info panel:** docked under the board on wide screens and starts on the hero; over the bottom of the board on phones. `i` opens every number explained, `X` closes it.
+- **Playback:** `Sequencer` splits a turn into beats and speeds up crowded ones. The next move, or a tap on the hero, finishes the turn being shown at once.
 - **Long press** always shows `HoldRing`: an open ring, smaller than its target, that brightens as it fills. Released early, it drains twice as fast; once full, it is gone at once.
 - **Hovertext** is for display elements only (`Tips.put`); buttons keep their own press.
 

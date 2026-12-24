@@ -1,5 +1,5 @@
 {
-  "stage": "Stage 2: living hexes",
+  "stage": "Stage 3: matches and combos",
   "hint_slide_all": "Swipe to shift the dungeon. Hold to inspect.",
   "hint_line_shift": "Swipe or tap to step. Hold to inspect.",
   "hint_slide_all_keys": "Arrow keys or click to shift the dungeon. Right-click to inspect.",
@@ -22,8 +22,18 @@
   "log_empty": "Nothing has happened yet.",
   "died": "You died",
   "died_by": "Killed by {cause}.",
-  "died_stats": "Threat {threat}  ·  {turn} turns  ·  Kills {kills}  ·  Gold {gold}",
+  "died_stats": "Threat {threat}  ·  {turn} turns  ·  Kills {kills}  ·  Gold {gold}\nMatches {matches}  ·  Best combo x{best_combo}",
   "new_run": "New run",
+  "match": "Match",
+  "combo": "Combo x{combo}",
+  "match_rule": "Match {shape}: {effect}",
+  "match_shapes": {
+    "trio": "{n} or more touching",
+    "triangle": "3 that all touch each other",
+    "line": "{n} or more in a row",
+    "flower": "one and the 6 around it",
+    "either": "{n} or more in a row, or one and the 6 around it"
+  },
   "preview_death": "This would kill you.",
   "events": {
     "bump": "You hit the {enemy} for {dealt}.",
@@ -57,6 +67,8 @@
     "pickup_gold": "+{amount} gold.",
     "destroy": "The ground caves in.",
     "fuse": "The {enemy} explodes in {left}.",
+    "match": "{name} match: {size} hexes.",
+    "match_combo": "Combo x{combo}! {name} match: {size} hexes.",
     "blast": "The {enemy} explodes.",
     "shatter": "{pickup} shattered."
   },

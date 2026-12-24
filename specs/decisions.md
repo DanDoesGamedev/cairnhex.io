@@ -73,3 +73,13 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | The incoming hex is shown small on the rim, not as a full hex outside it | A full extra ring would shrink every hex on a phone | Ghost row in #32 |
 | 2026-12-24 | Simulated careless runs (40) end around threat 6 after about 155 turns (median) | Measured, not yet played by people | Run length rows above |
 | 2026-12-24 | Stage 2 and this feedback pass are one PR, with #81 and parts of #82 and #84 | Dan asked for them together | One issue per PR, for this stage |
+| 2026-12-24 | A match is a **trio** (3 or more touching) by default; triangle, line, flower and "line or flower" are a tap away in the dev panel, as are size, terrain, what a match leaves, refill, combo length and how many modifiers appear | Dan: make it tunable; trio, but line or flower if that is too common. Settles #35 |  |
+| 2026-12-24 | The `approved` label on #35 and #8 was added by Claude, on Dan's explicit instruction in chat | Dan was asked to add it and answered "You add". One time, for these two issues | Only Dan adds `approved`, for these two issues |
+| 2026-12-24 | #8 rows 5, 6, 10, 11 and 12 take their suggested answers: chest rerolls yes (P2), match combos before the MVP yes, relics that last one run yes (P2), stronger gear raises the starting threat (tunable), daily seed deferred | Approved with the label on #8 |  |
+| 2026-12-24 | Modifiers appear 2 to 2.25 times as often (`modifier_chance` 0.36 to 0.54) | Measured: at the old rate a bot hunting for trios got 0.2 matches per 10 turns. Now it gets 0.6 (0.4 with `either`), and random moves get 0.06, so matches come from planning | `modifier_chance` 0.16 to 0.28 |
+| 2026-12-24 | Combo counts every match in a turn, two unrelated ones too, not only cascades | Simpler, and easier to read | Combo = cascade waves, in #38 |
+| 2026-12-24 | `match_refill` rolls new modifiers in place; hexes don't slide in from the edge | A second slide would move the hero's surroundings after the preview | `from_incoming` in #38 |
+| 2026-12-24 | Same-turn combos are very rare (about 1 match in 100). `combo_window` (dev panel, off) keeps a combo alive for some turns; at 10, 4 matches in 10 are part of one | Measured; Dan to choose after playing |  |
+| 2026-12-24 | A treasure match gives gold only | Loot rolls need Stage 4 | Loot roll in #37 |
+| 2026-12-24 | A new move or a tap on the hero finishes the turn being shown | #39; `tap_skips` turns it off | One queued move waited for the animation |
+| 2026-12-24 | Stage 3 (#35 to #40) is one PR | Dan asked to carry on through the stage | One issue per PR, for this stage |

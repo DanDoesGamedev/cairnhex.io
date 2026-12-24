@@ -161,7 +161,7 @@ func show_preview(events: Array[Dictionary]) -> void:
 
 func show_death(board: Board) -> void:
 	_death_cause.text = _s.died_by.format({"cause": LogFormatter.cause(_killer, Data.tables)})
-	_death_stats.text = _s.died_stats.format({"turn": board.turn, "threat": board.threat, "kills": board.hero.kills, "gold": board.hero.gold})
+	_death_stats.text = _s.died_stats.format({"turn": board.turn, "threat": board.threat, "kills": board.hero.kills, "gold": board.hero.gold, "matches": board.hero.matches, "best_combo": board.hero.best_combo})
 	_open(_death)
 
 
@@ -188,8 +188,7 @@ func _show_board(board: Board) -> void:
 	Tips.put(_hp, health)
 	for old in _state.get_children():
 		old.free()
-	var shown: Array[Dictionary] = [Describe.damage(board.hero, "melee", Data.tables)]
-	shown.append(Describe.gold(board.hero, Data.tables))
+	var shown: Array[Dictionary] = [Describe.damage(board.hero, "melee", Data.tables), Describe.gold(board.hero, Data.tables)]
 	for tip in Describe.conditions(board.hero, Data.tables):
 		if not Data.tables.conditions[tip.id].get("stacks", false):
 			tip.value = ""
@@ -198,6 +197,11 @@ func _show_board(board: Board) -> void:
 		var chip := Chip.new(tip)
 		chip.custom_minimum_size.x = 18
 		_state.add_child(chip)
+
+
+# Where the gold counter is on screen.
+func gold_at() -> Vector2:
+	return (_state.get_child(1) as Control).get_global_rect().get_center()
 
 
 func _show_hint() -> void:

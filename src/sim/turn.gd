@@ -1,6 +1,6 @@
 # Resolves one turn (one move) into a list of events. Views animate the events; tests assert on them.
 # Order: faster enemies act, the hero moves (bump, pickup, the hex stepped on, the slide, what slid
-# under whom), the other enemies act, Effects.end_turn, then the round, threat, growth and new incoming hexes.
+# under whom), matches go off, the other enemies act, Effects.end_turn, then the round, threat, growth and new incoming hexes.
 class_name Turn
 extends RefCounted
 
@@ -24,6 +24,7 @@ static func resolve(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary
 	_enemies_act(board, true, ctx, ev)
 	if board.hero.hp > 0:
 		_move(board, at, dir, ctx, ev)
+	Matches.resolve(board, ctx, ev)
 	if board.hero.hp > 0:
 		_enemies_act(board, false, ctx, ev)
 	if board.hero.hp > 0:
@@ -296,6 +297,9 @@ static func _grow(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 		return
 	board.radius += 1
 	ev.append({"type": "grow", "radius": board.radius})
-	for h in Hex.ring(board.radius):
+	var ring := Hex.ring(board.radius)
+	for h in ring:
 		board.cells[h] = HexGen.make_cell(board, h, ctx)
+	Matches.break_up(board, ring, ctx)
+	for h in ring:
 		ev.append(board.cells[h].spawn_event(h, Vector2i.ZERO))

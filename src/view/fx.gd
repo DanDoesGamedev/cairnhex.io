@@ -2,6 +2,8 @@
 class_name Fx
 extends RefCounted
 
+static var _dot: GradientTexture2D # a soft round speck; particles are squares without one
+
 
 # Centred on x, standing on y.
 static func text(ci: CanvasItem, at: Vector2, words: String, font_size: int, color: Color) -> void:
@@ -81,18 +83,113 @@ static func pulse(parent: Node2D, at: Vector2, corners: PackedVector2Array, colo
 	tween.chain().tween_callback(n.queue_free)
 
 
-# A jagged bolt from one hex to another. From a hex to itself, it comes down from above.
+# The edge of a matched group: a bright line in a wide glow, twice as strong for a moment.
+static func outline(parent: Node2D, sides: Array[PackedVector2Array], color: Color) -> void:
+	var n := Node2D.new()
+	n.z_index = 2
+	n.draw.connect(func() -> void:
+		var b := TriBatch.new()
+		for layer: Array in [[16.0, Color(color, 0.22)], [8.0, color], [3.0, Color.WHITE]]:
+			for side in sides:
+				b.line(side[0], side[1], layer[0], layer[1])
+				b.ellipse(side[0], Vector2.ONE * layer[0] / 2.0, layer[1], layer[1], 10)
+		b.draw(n))
+	parent.add_child(n)
+	n.modulate = Color(1.6, 1.6, 1.6)
+	var tween := n.create_tween()
+	tween.tween_property(n, "modulate", Color.WHITE, 0.15)
+	tween.tween_property(n, "modulate:a", 0.0, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_callback(n.queue_free)
+
+
+# Particles in the style of a modifier: `how` is {amount, rise, speed, life, size} from its art row.
+static func burst(parent: Node2D, at: Vector2, color: Color, how: Dictionary, share: float) -> void:
+	var s := CPUParticles2D.new()
+	s.position = at
+	s.z_index = 3
+	s.amount = maxi(1, int(how.amount * share))
+	s.one_shot = true
+	s.explosiveness = 0.85
+	s.lifetime = how.life
+	s.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	s.emission_sphere_radius = 14.0
+	s.spread = 180.0
+	s.gravity = Vector2(0, -how.rise)
+	s.initial_velocity_min = how.speed * 0.4
+	s.initial_velocity_max = how.speed
+	if _dot == null:
+		_dot = GradientTexture2D.new()
+		_dot.width = 16
+		_dot.height = 16
+		_dot.fill = GradientTexture2D.FILL_RADIAL
+		_dot.fill_from = Vector2(0.5, 0.5)
+		_dot.fill_to = Vector2(1.0, 0.5)
+		_dot.gradient = Gradient.new()
+		_dot.gradient.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])
+	s.texture = _dot
+	s.scale_amount_min = how.size / 16.0
+	s.scale_amount_max = how.size / 8.0 # the edge is soft, so it looks about `size` across
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([color.lightened(0.35), Color(color, 0.0)])
+	s.color_ramp = fade
+	parent.add_child(s)
+	s.emitting = true
+	s.finished.connect(s.queue_free)
+
+
+# Coins that hop out of a hex and arc over to the gold counter.
+static func coins(parent: Node2D, from: Vector2, to: Vector2, count: int, color: Color) -> void:
+	for i in count:
+		var n := Node2D.new()
+		n.z_index = 3
+		n.position = from
+		n.draw.connect(func() -> void:
+			var b := TriBatch.new()
+			b.ellipse(Vector2.ZERO, Vector2(5, 5), color.darkened(0.35), color.lightened(0.3), 12)
+			b.draw(n))
+		parent.add_child(n)
+		var hop := from + Vector2(randf_range(-50, 50), randf_range(-70, -20))
+		var tween := n.create_tween()
+		tween.tween_interval(i * 0.03)
+		tween.tween_method(func(t: float) -> void: n.position = from.bezier_interpolate(hop, hop.lerp(to, 0.5), to, t), 0.0, 1.0, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_callback(n.queue_free)
+
+
+# Big gold words that pop in, hold and fade.
+static func callout(parent: Node2D, at: Vector2, words: String, calm: bool) -> Node2D:
+	var n := Node2D.new()
+	n.position = at
+	n.z_index = 4
+	n.draw.connect(func() -> void:
+		var font: Font = load(Data.art.fonts.header)
+		var x := -font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x / 2.0
+		n.draw_string_outline(font, Vector2(x, 12), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, 10, Color(Data.art.palette.bg))
+		n.draw_string(font, Vector2(x, 12), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 38, Color(Data.art.palette.ui_gold).lightened(0.25)))
+	parent.add_child(n)
+	var tween := n.create_tween()
+	if not calm:
+		n.scale = Vector2.ONE * 0.6
+		tween.tween_property(n, "scale", Vector2.ONE * 1.1, 0.2).set_ease(Tween.EASE_OUT)
+		tween.tween_property(n, "scale", Vector2.ONE, 0.1)
+	tween.tween_interval(0.7)
+	tween.tween_property(n, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(n.queue_free)
+	return n
+
+
+# A jagged bolt from one hex to another that keeps changing shape. From a hex to itself, it comes down
+# from above.
 static func bolt(parent: Node2D, from: Vector2, to: Vector2, color: Color) -> void:
 	if from.is_equal_approx(to):
 		from = to + Vector2(12, -90)
-	var pts := PackedVector2Array([from])
 	var side := (to - from).orthogonal().normalized()
-	for i in range(1, 6):
-		pts.append(from.lerp(to, i / 6.0) + side * randf_range(-9, 9))
-	pts.append(to)
 	var n := Node2D.new()
 	n.z_index = 3
 	n.draw.connect(func() -> void:
+		var pts := PackedVector2Array([from])
+		for i in range(1, 9):
+			pts.append(from.lerp(to, i / 9.0) + side * randf_range(-9, 9))
+		pts.append(to)
 		var b := TriBatch.new()
 		b.polyline(pts, 11, Color(color, 0.3))
 		b.polyline(pts, 5, color)
@@ -100,7 +197,9 @@ static func bolt(parent: Node2D, from: Vector2, to: Vector2, color: Color) -> vo
 		b.draw(n))
 	parent.add_child(n)
 	var tween := n.create_tween()
-	tween.tween_property(n, "modulate:a", 0.0, 0.4).set_ease(Tween.EASE_IN)
+	for i in 6:
+		tween.tween_callback(n.queue_redraw).set_delay(0.04)
+	tween.tween_property(n, "modulate:a", 0.0, 0.15)
 	tween.tween_callback(n.queue_free)
 
 
