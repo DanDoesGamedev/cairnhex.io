@@ -15,6 +15,7 @@ var _hands := Control.new()
 var _things := Control.new()
 var _words := VBoxContainer.new()
 var _foot := HBoxContainer.new()
+var _stash := StashSheet.new()
 var _spark: Button # with an empty blanket: lit by a spark running round it
 var _clock := 0.0
 var _calm := UrlFlags.prefers_reduced_motion()
@@ -43,6 +44,7 @@ func _init() -> void:
 	box.add_child(_words)
 	_foot.add_theme_constant_override("separation", 12)
 	box.add_child(_foot)
+	add_child(_stash)
 
 
 func _fill_with_fog(row: Dictionary) -> void:
@@ -73,6 +75,7 @@ func open(params: Dictionary) -> void:
 	_picked = null
 	_doubts = 0
 	_clock = 0.0
+	_stash.hide()
 	empty(_things)
 	for item: Dictionary in _offer.items:
 		var thing := Laid.new(item)
@@ -88,11 +91,14 @@ func open(params: Dictionary) -> void:
 
 func place() -> void:
 	super()
+	_stash.place(layout)
 	_lay_out()
 
 
 func back() -> String:
-	if _picked != null or _doubts > 0:
+	if _stash.visible:
+		_stash.hide()
+	elif _picked != null or _doubts > 0:
 		_pick(null)
 	return "reaper"
 
@@ -120,13 +126,9 @@ func _show() -> void:
 		_words.add_child(SectionHeader.new(s.title))
 		var nothing := button(s.nothing, _doubt, _foot)
 		nothing.size_flags_horizontal = SIZE_EXPAND_FILL
-		var yours := label(s.yours.format({"n": Save.data.stash.size()}), "ui_muted", "Muted", HORIZONTAL_ALIGNMENT_RIGHT, _foot)
-		yours.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		for item: Dictionary in Save.data.stash.slice(-3):
-			var icon := ItemIcon.new(item, 32)
-			icon.disabled = true
-			icon.size_flags_vertical = SIZE_SHRINK_CENTER
-			_foot.add_child(icon)
+		if not Save.data.stash.is_empty():
+			var yours := button(s.yours.format({"n": Save.data.stash.size()}), func() -> void: _stash.open_stash(layout), _foot)
+			yours.size_flags_horizontal = SIZE_EXPAND_FILL
 		return
 	if _picked == null:
 		label(s.nothing_sure if _doubts == 1 else s.nothing_very, "threat", "Header", HORIZONTAL_ALIGNMENT_CENTER, _words)
