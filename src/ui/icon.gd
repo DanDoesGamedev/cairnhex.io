@@ -109,6 +109,10 @@ static func paint(b: TriBatch, icon: String, c: Vector2, s: float, tint: Color) 
 			b.poly(t * PackedVector2Array([Vector2(-0.44, -0.04), Vector2(-0.4, -0.28), Vector2(-0.24, -0.38), Vector2(0.24, -0.38), Vector2(0.4, -0.28), Vector2(0.44, -0.04)]), tint)
 			b.poly(t * PackedVector2Array([Vector2(-0.44, 0.04), Vector2(0.44, 0.04), Vector2(0.4, 0.38), Vector2(-0.4, 0.38)]), tint.darkened(0.15))
 			b.poly(t * PackedVector2Array([Vector2(-0.1, -0.1), Vector2(0.1, -0.1), Vector2(0.1, 0.14), Vector2(-0.1, 0.14)]), Color(0, 0, 0, 0.85), tint.lightened(0.6))
+		"bag":
+			b.shape(t * PackedVector2Array([Vector2(-0.14, -0.2), Vector2(0.14, -0.2), Vector2(0.38, 0.1), Vector2(0.36, 0.36), Vector2(0.2, 0.46), Vector2(-0.2, 0.46), Vector2(-0.36, 0.36), Vector2(-0.38, 0.1)]), tint)
+			b.poly(t * PackedVector2Array([Vector2(-0.22, -0.44), Vector2(0.22, -0.44), Vector2(0.12, -0.28), Vector2(-0.12, -0.28)]), tint)
+			b.line(t * Vector2(-0.17, -0.24), t * Vector2(0.17, -0.24), s * 0.07, tint.darkened(0.5))
 		"coin":
 			b.ellipse(c, Vector2(0.42, 0.42) * s, tint.darkened(0.3), tint.darkened(0.3), 18)
 			b.ellipse(c, Vector2(0.33, 0.33) * s, tint, tint.lightened(0.35), 18)

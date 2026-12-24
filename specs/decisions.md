@@ -83,3 +83,18 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | A treasure match gives gold only | Loot rolls need Stage 4 | Loot roll in #37 |
 | 2026-12-24 | A new move or a tap on the hero finishes the turn being shown | #39; `tap_skips` turns it off | One queued move waited for the animation |
 | 2026-12-24 | Stage 3 (#35 to #40) is one PR | Dan asked to carry on through the stage | One issue per PR, for this stage |
+| 2026-12-24 | Stages 4 and 5 and levels and perks (#87 to #89) are one PR | Dan: "keep building, I want lots to test at once" | One issue per PR, for this batch |
+| 2026-12-24 | Stop before #55. Skills (#56), bosses (#57) and the rest of the MVP wait for its `approved` label. #87 to #89 don't name #55, so they went ahead | Decision gate |  |
+| 2026-12-24 | Breakpoints at threat 3, 6, 9, 12, then every 3, and they carry all enemy levels | Threat rises every 30 turns, so every 5 threat would be 150 turns apart | Every 5 threat in #48; `enemy_level_every` |
+| 2026-12-24 | Gear and perks share one engine: a row is a `stat`, a `rule` or a `hook` | New items and perks stay data only | Separate perk effects in #88 |
+| 2026-12-24 | Affix values grow with item level instead of coming in tiers | One row for each affix instead of three or four | `tier` in #41 |
+| 2026-12-24 | Bonus health from gear and perks is flat; enemies gain levels faster than first planned | Measured: Vitality from gear, multiplied by level, made a bot unkillable |  |
+| 2026-12-24 | Armour from gear comes back each round | Otherwise armour gear would be spent after one fight |  |
+| 2026-12-24 | Percent poison damage became "your poison lasts longer"; Arcana, Perception, energy and hero ranged weapons have no items yet | They would do nothing until skills exist (#56) | Affix list in #41 |
+| 2026-12-24 | A chest is an item you walk onto, not something to bump | Same rules as every other item | Burst on bump in #44 |
+| 2026-12-24 | Finds open by themselves after the turn, with what they would change already shown | One tap to wear; no separate Compare step | Take, Compare, Leave in #46 |
+| 2026-12-24 | Ancestral gear always returns to the stash (`ancestral_returns`) | #50 never offers ancestral items again and #53 removes them on use: together, every brought item would be lost for good. Dan to confirm; the dev panel switches it | Removal in #53 |
+| 2026-12-24 | An empty stash goes from the title straight into a run | Nothing to choose yet | Title, then loadout, in #54 |
+| 2026-12-24 | Affixes met are not recorded for the library yet | The library screen doesn't exist | Last bullet of #42 |
+| 2026-12-24 | iOS Safari deletes a site's storage after 7 days without a visit; the dev panel can copy and paste a save | Browser rule, from #51 |  |
+| 2026-12-24 | Simulated runs: about 370 turns to threat 13 for a careless bot, 410 to threat 14 for a careful one, with about 20 finds (median; 10 and 8 runs). Without gear or levels: 170 turns, threat 6 | Measured, not yet played by people | Run length rows above |

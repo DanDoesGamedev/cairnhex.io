@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge", "flatten"]
+const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge", "flatten", "plate"]
 
 
 # "" when nothing worth telling happened.
@@ -59,6 +59,11 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 			"crack":
 				if e.cleared:
 					key = "crack_cleared"
+			"gear":
+				key = "gear_" + e.op
+			"loot":
+				if not e.item.is_empty():
+					key = "loot_named"
 			"pickup":
 				key = "pickup_" + e.op
 		if not strings.events.has(key):
@@ -69,6 +74,10 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 			words.enemy = data.enemies[e.enemy].name
 		if e.type == "match":
 			words.name = data["terrain" if e.terrain else "modifiers"][e.id].name
+		if e.type == "loot" and not e.item.is_empty():
+			words.name = Items.title(e.item, data)
+		if e.type == "breakpoint":
+			words.merge(data.threat[e.id], true)
 		if e.has("cause"):
 			words.cause = cause(e.cause, data)
 		if e.has("pickup"):
@@ -85,6 +94,8 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 
 # How to name whatever hurt someone: "the Skeleton", "poison".
 static func cause(id: String, data: Dictionary) -> String:
+	if id == "gear":
+		return data.strings.your_gear
 	if data.enemies.has(id):
 		return "the " + data.enemies[id].name
 	for table: String in ["modifiers", "conditions", "abilities", "terrain"]:

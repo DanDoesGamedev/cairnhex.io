@@ -4,7 +4,9 @@
     "ui_panel": "#0d0f0eee", "ui_raised": "#1b1b17", "ui_gold": "#c9a25a", "ui_gold_dim": "#6d5a35",
     "ui_text": "#e2d8c0", "ui_muted": "#a2977f", "hp": "#b8372d", "hp_back": "#3a1512",
     "energy": "#4fa8d8", "threat": "#e0604f", "blocked": "#e5483a", "lock_ring": "#c9a25a", "heal": "#8fc56a", "spark": "#f0a04a", "armour": "#8fb4d8", "select": "#f4ead0",
-    "poison": "#7ddc4a", "fire": "#ff7a2a", "lightning": "#4aa8ff", "stone": "#9aa0a8", "treasure": "#e8b84a"
+    "poison": "#7ddc4a", "fire": "#ff7a2a", "lightning": "#4aa8ff", "stone": "#9aa0a8", "treasure": "#e8b84a",
+    "plain": "#a7adb5", "magic": "#6ea4ff", "rare": "#e8d23a", "ancestral": "#b06be8",
+    "path_blade": "#ff5a5a", "path_venom": "#7ddc4a", "path_storm": "#4ac8ff", "path_stone": "#e0b060", "path_none": "#a7b4ba"
   },
   "fonts": {
     "header": "res://assets/fonts/Cinzel.ttf", "header_weight": 600,
@@ -74,6 +76,21 @@
       "params": { "shape": "herbs" } },
     { "id": "pickup_whetstone", "painter": "token",
       "palette": { "ring": "#e0b862", "glow": "#a87f35", "body": "#59636b", "light": "#8d99a2", "blade": "#eef3f5", "eyes": "#a8743c", "outline": "#060605", "shadow": "#00000099" },
-      "params": { "shape": "whetstone" } }
+      "params": { "shape": "whetstone" } },
+    { "id": "item_dirk", "painter": "item", "palette": { "main": "#8d979c", "light": "#dfe7ea", "gem": "#6b4a2c" }, "params": { "shape": "dagger" } },
+    { "id": "item_axe", "painter": "item", "palette": { "main": "#7d858a", "light": "#cfd6d9", "gem": "#6b4a2c" }, "params": { "shape": "axe" } },
+    { "id": "item_warhammer", "painter": "item", "palette": { "main": "#5f6972", "light": "#a9b4bc", "gem": "#59402a" }, "params": { "shape": "hammer" } },
+    { "id": "item_greatsword", "painter": "item", "palette": { "main": "#9aa9b0", "light": "#f2f6f8", "gem": "#a87f35" }, "params": { "shape": "sword" } },
+    { "id": "item_cap", "painter": "item", "palette": { "main": "#6b4a30", "light": "#a5774d", "gem": "#3a2718" }, "params": { "shape": "cap" } },
+    { "id": "item_iron_helm", "painter": "item", "palette": { "main": "#6d767d", "light": "#b9c3c9", "gem": "#20262b" }, "params": { "shape": "helm" } },
+    { "id": "item_soft_boots", "painter": "item", "palette": { "main": "#5d4129", "light": "#96704a", "gem": "#2f2014" }, "params": { "shape": "boots" } },
+    { "id": "item_greaves", "painter": "item", "palette": { "main": "#626c74", "light": "#b0bbc2", "gem": "#252b30" }, "params": { "shape": "boots" } },
+    { "id": "item_band", "painter": "item", "palette": { "main": "#7b848b", "light": "#c3ccd1", "gem": "#8f3a34" }, "params": { "shape": "ring" } },
+    { "id": "item_signet", "painter": "item", "palette": { "main": "#a87f35", "light": "#f0cf7d", "gem": "#3f8f7a" }, "params": { "shape": "ring" } },
+    { "id": "item_charm", "painter": "item", "palette": { "main": "#b5a98a", "light": "#efe7d0", "gem": "#8f3a34" }, "params": { "shape": "amulet" } },
+    { "id": "item_pendant", "painter": "item", "palette": { "main": "#a87f35", "light": "#f0cf7d", "gem": "#4aa8ff" }, "params": { "shape": "amulet" } },
+    { "id": "pickup_chest", "painter": "token",
+      "palette": { "ring": "#e8b84a", "glow": "#a87f35", "body": "#6b4526", "light": "#a8743d", "blade": "#c9a25a", "eyes": "#ffe08a", "outline": "#0a0603", "shadow": "#00000099" },
+      "params": { "shape": "chest" } }
   ]
 }

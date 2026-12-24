@@ -10,6 +10,12 @@
     "steps": [
       {
         "wait": 6000
+      },
+      {
+        "press": "Enter"
+      },
+      {
+        "wait": 1500
       }
     ],
     "count": 3,

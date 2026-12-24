@@ -69,11 +69,64 @@ static func unit(u: Dictionary, data: Dictionary) -> Dictionary:
 	for id: String in row.get("abilities", []):
 		var a: Dictionary = data.abilities[id]
 		tags.append({"icon": a.icon, "title": a.name, "value": a.name, "text": a.text, "detail": a.detail, "color": "threat"})
+	for id: String in u.get("perks", []):
+		var k: Dictionary = data.perks[id]
+		tags.append({"icon": k.icon, "title": k.name, "value": k.name, "text": perk(k, data), "detail": "", "color": "path_" + (k.path if k.path != "" else "none")})
 	tags.append_array(conditions(u, data))
 	return {
-		"title": row.name, "sub": data.strings.info.level.format({"level": u.level}), "text": row.text,
+		"title": data.strings.info.elite.format(row) if u.get("elite", false) else row.name, "sub": data.strings.info.level.format({"level": u.level}), "text": row.text,
 		"hp": u.hp, "max": Stats.max_hp(u, data), "stats": stats, "tags": tags,
 	}
+
+
+# {title, sub, rarity, lines: [{text, icon, special}]}; special lines change how the board works.
+static func item(it: Dictionary, data: Dictionary) -> Dictionary:
+	var s: Dictionary = data.strings.loot
+	var base: Dictionary = data.items[it.base]
+	var lines: Array[Dictionary] = []
+	if base.has("weapon"):
+		lines.append({"text": s.damage.format({"damage": int(data.weapons[base.weapon].damage)}), "icon": "sword", "special": false})
+	var stats: Dictionary = base.stats.duplicate()
+	var special: Array[Dictionary] = []
+	for a: Dictionary in it.affixes:
+		var row: Dictionary = data.affixes[a.id]
+		if row.has("stat"):
+			stats[row.stat] = stats.get(row.stat, 0) + a.value
+		else:
+			special.append({"text": String(row.text).format({"x": int(a.value)}), "icon": "star", "special": true})
+	for stat: String in stats:
+		lines.append(_stat_line(stat, int(stats[stat]), data))
+	lines.append_array(special)
+	var rarity := Items.rarity(it, data)
+	var sub: String = s.sub.format({"rarity": s[rarity], "slot": data.slots[base.slot].name.to_lower(), "level": it.level})
+	return {"title": Items.title(it, data), "sub": sub + (" · " + s.ancestral if it.ancestral else ""), "rarity": rarity, "lines": lines}
+
+
+static func _stat_line(stat: String, amount: int, data: Dictionary) -> Dictionary:
+	var words := stat_words(stat, data)
+	return {"text": "%+d%s %s%s" % [amount, words.suffix, words.name, data.strings.loot.each_round if stat == "armour" else ""], "icon": words.icon, "special": false}
+
+
+# For a row of stats.json, or "damage" or "health".
+static func stat_words(id: String, data: Dictionary) -> Dictionary:
+	if id == "damage":
+		return {"name": data.strings.loot.damage_name, "suffix": "", "icon": "sword"}
+	if id == "health":
+		return {"name": data.strings.info.health, "suffix": "", "icon": "heart"}
+	var row: Dictionary = data.stats[id]
+	return {"name": row.name, "suffix": row.get("suffix", ""), "icon": row.icon}
+
+
+static func perk(row: Dictionary, data: Dictionary) -> String:
+	if row.has("stat"):
+		return _stat_line(row.stat, int(row.value), data).text + "."
+	return String(row.text).format({"x": int(row.value)})
+
+
+static func level(hero: Dictionary, row: Dictionary, data: Dictionary) -> Dictionary:
+	var s: Dictionary = data.strings.info
+	var words := {"level": hero.level, "xp": hero.xp, "need": Perks.needed(hero.level, data)}
+	return {"icon": "star", "title": row.name, "text": s.level_text.format(words), "detail": "%s %s" % [row.text, s.level_detail]}
 
 
 static func fights_with(u: Dictionary, kind: String, data: Dictionary) -> bool:

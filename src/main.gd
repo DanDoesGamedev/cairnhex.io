@@ -13,6 +13,9 @@ var _match_turns := 0 # turns with at least one match
 var _best_combo := 0
 var _reversals := 0
 var _stats_from_ms := 0
+var _run := RunStats.new()
+var _run_from_ms := 0
+var _worn: Array = [] # what this run started with
 
 @onready var _layout: Layout = $Layout
 @onready var _baker: SubViewport = $Back/Baker # draws the stone once per layout, not every frame
@@ -20,6 +23,7 @@ var _stats_from_ms := 0
 @onready var _view: BoardView = $BoardView
 @onready var _input: DirInput = $DirInput
 @onready var _hud: Hud = $Ui/Hud
+@onready var _flow: Flow = $Ui/Flow
 @onready var _dev: DevPanel = $Ui/DevPanel
 
 
@@ -32,6 +36,7 @@ func _ready() -> void:
 	var ui_theme := ThemeBuilder.build(Data.art)
 	_hud.theme = ui_theme
 	_dev.theme = ui_theme
+	_flow.theme = ui_theme
 	for key: String in ["bg", "stone", "stone_light"]:
 		_stone.set_shader_parameter(key, Color(Data.art.palette[key]))
 	$Back/Backdrop.texture = _baker.get_texture()
@@ -50,7 +55,16 @@ func _ready() -> void:
 	_hud.dir_pressed.connect(_on_direction)
 	_hud.dir_hovered.connect(_on_preview)
 	_hud.cardinal_pressed.connect(_input.choose_cardinal)
-	_hud.new_board_pressed.connect(_on_dev_action.bind("new_board"))
+	_hud.abandoned.connect(_end_run.bind(true))
+	_hud.sheet_done.connect(_on_sheet_done, CONNECT_DEFERRED) # the next sheet replaces the button just pressed
+	_hud.sheet_closed.connect(_settle, CONNECT_DEFERRED)
+	_hud.gear_changed.connect(_on_gear_changed)
+	_input.blocked = func() -> bool: return _flow.page != "" or _hud.busy()
+	_flow.setup(_layout)
+	_flow.run_started.connect(_on_run_started)
+	_flow.page_changed.connect(_on_page_changed)
+	_flow.back_in_run.connect(_hud.back)
+	AudioServer.set_bus_mute(0, Save.data.settings.get("muted", false))
 	_dev.setup(_layout)
 	_dev.tunable_changed.connect(_on_tunable_changed)
 	_dev.action_pressed.connect(_on_dev_action)
@@ -61,6 +75,13 @@ func _ready() -> void:
 	_layout.refresh()
 	if UrlFlags.read("dev") == "1":
 		_dev.toggle()
+	if UrlFlags.read("play") != "1":
+		_flow.open("title")
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		_flow.back()
 
 
 func _process(_delta: float) -> void:
@@ -70,11 +91,63 @@ func _process(_delta: float) -> void:
 
 func new_board() -> void:
 	Rng.reseed(Rng.current.seed_value) # rewind the streams so a seed always gives the same board
-	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current))
+	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current), _worn)
+	_run = RunStats.new()
+	_run_from_ms = Time.get_ticks_msec()
 	_input.board = board
 	_queued = -1
 	_view.show_board(board)
 	_hud.on_board(board)
+
+
+func _on_run_started(worn: Array) -> void:
+	_worn = worn
+	if board.turn > 0 or not worn.is_empty():
+		_on_dev_action("new_board")
+
+
+# The board shows during a run and, dimmed, behind the summary.
+func _on_page_changed(page: String) -> void:
+	_view.visible = page in ["", "summary"]
+	_hud.visible = page == ""
+	if OS.has_feature("web"): # the link would be tapped by accident during a run
+		JavaScriptBridge.eval("document.querySelector('.quit').style.display=%s?'':'none'" % str(page == "title" or (page == "" and _layout.mode == Layout.Mode.LANDSCAPE and not _layout.compact)))
+
+
+func _end_run(abandoned := false) -> void:
+	if _flow.page != "":
+		return
+	var best := Save.end_run(board.threat)
+	_flow.open("summary", {"board": board, "stats": _run, "best": best, "abandoned": abandoned, "seconds": (Time.get_ticks_msec() - _run_from_ms) / 1000})
+
+
+# Between turns: death, then finds, then perks, then the queued move. Asked again whenever a sheet closes.
+func _settle() -> void:
+	if _flow.page != "" or _view.playing or _hud.busy():
+		return
+	if board.hero.hp <= 0:
+		_queued = -1
+		_end_run()
+	elif not board.hero.finds.is_empty():
+		_queued = -1
+		_hud.offer_loot()
+	elif board.hero.picks > 0:
+		_queued = -1
+		_hud.offer_perk(Data.ctx(Rng.current))
+	elif _queued >= 0:
+		var dir := _queued
+		_queued = -1
+		_on_direction(dir)
+
+
+func _on_sheet_done() -> void:
+	_on_gear_changed()
+	_settle()
+
+
+func _on_gear_changed() -> void:
+	_hud.refresh_hero()
+	_view.show_board(board) # a new speed changes who strikes first
 
 
 # While the player holds a swipe or points at a hex: show the move before it is made.
@@ -93,7 +166,7 @@ func _on_direction(dir: int) -> void:
 		if Data.tunables.tap_skips:
 			_view.skip()
 		return
-	if board.hero.hp <= 0:
+	if board.hero.hp <= 0 or _flow.page != "" or _hud.busy():
 		return
 	_count(dir)
 	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
@@ -109,6 +182,7 @@ func _on_direction(dir: int) -> void:
 	if not matched.is_empty():
 		_match_turns += 1
 		_best_combo = maxi(_best_combo, matched[-1].combo)
+	_run.add(events)
 	_hud.on_turn(events, board)
 	_dev.log_turn(events)
 	_view.play(events)
@@ -130,21 +204,16 @@ func _on_slide_finished() -> void:
 		var problem := _view.desync()
 		if problem != "":
 			push_error("view desync: " + problem)
-	if board.hero.hp <= 0:
-		_queued = -1
-		_hud.show_death(board)
-	elif _queued >= 0:
-		var dir := _queued
-		_queued = -1
-		_on_direction(dir)
+	_settle()
 
 
 func _on_layout_changed() -> void:
 	var zone := _layout.board_zone()
 	_view.fit(zone)
 	_queued = -1
-	if board.hero.hp <= 0: # refitting drops the animation that would have led here
-		_hud.show_death(board)
+	if board:
+		_settle() # refitting drops the animation that would have led here
+	_on_page_changed(_flow.page)
 	_baker.size = Vector2i(_layout.size)
 	_baker.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_stone.set_shader_parameter("rect_size", _layout.size)
@@ -165,6 +234,31 @@ func _on_dev_action(action: String) -> void:
 		"new_board":
 			Rng.reseed(Rng.new_seed())
 			new_board()
+		"find_magic", "find_rare":
+			board.hero.finds.append(Items.roll(maxi(board.threat, 1), 0.0, Data.ctx(Rng.current), action.trim_prefix("find_")))
+			_settle()
+		"level_up":
+			Perks.level_up(board.hero, Data.tables)
+			_hud.refresh_hero()
+			_settle()
+		"threat_up":
+			board.threat += 1
+			_hud.refresh_hero()
+		"gold_up":
+			board.hero.gold += 50
+			_hud.refresh_hero()
+		"die":
+			board.hero.hp = 0
+			_settle()
+		"wipe_save":
+			Save.wipe()
+			_flow.open("title")
+		"copy_save":
+			DisplayServer.clipboard_set(JSON.stringify(Save.data))
+		"paste_save":
+			if Save.restore(DisplayServer.clipboard_get()):
+				Save.write()
+				_flow.open("title")
 		"reset_stats":
 			_moves = 0
 			_blocked = 0

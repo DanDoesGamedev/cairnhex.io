@@ -68,6 +68,7 @@ GODOT=/path/to/godot scripts/check-game.sh   # import, tests, then run the main 
 |---|---|
 | `?dev=1` | Dev panel: switch movement model, directions, radius and hex shape; nudge any tunable. Also the backquote key or a three-finger tap |
 | `?seed=42` | Same board every time |
+| `?play=1` | Skip the title and start a run |
 
 ## Art modules (optional)
 

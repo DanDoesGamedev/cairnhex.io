@@ -4,7 +4,10 @@ extends Control
 
 signal dir_pressed(dir: int)
 signal cardinal_pressed(cardinal: Vector2i)
-signal new_board_pressed
+signal abandoned
+signal sheet_done # loot or a perk has been dealt with
+signal gear_changed
+signal sheet_closed
 signal dir_hovered(dir: int)
 signal selection_changed(uid: int) # a hex, or InfoPanel.HERO or NOTHING
 
@@ -34,19 +37,22 @@ var _hint := Label.new()
 var _bottom := Panel.new()
 var _pad := DirPad.new()
 var _progress: PanelContainer
-var _relics: PanelContainer
+var _gear: PanelContainer # what is worn, on wide screens
+var _worn := HBoxContainer.new()
+var _track: Control
 var _inventory: PanelContainer
 var _menu: Sheet
 var _log: Sheet
 var _log_text: Label
-var _death: Sheet
-var _death_cause: Label
-var _death_stats: Label
+var _loot := LootSheet.new()
+var _bag := BagSheet.new()
+var _perks := PerkSheet.new()
+var _abandon: Button
+var _bag_button := Button.new()
 var _log_button := Button.new() # over the hint: opens the log
 var _recent: Label # the last lines, on wide screens
 var _lines: PackedStringArray = [] # newest first
 var _now := "" # what the last turn did
-var _killer := ""
 var _board: Board
 var _pad_toggle := Button.new()
 
@@ -63,7 +69,6 @@ func setup(l: Layout) -> void:
 	_badge.draw.connect(_draw_badge.bind(Data.art.rows[hero.art]))
 	_state.add_theme_constant_override("separation", 6)
 	_round.draw.connect(_draw_round)
-	Tips.put(_badge, {"icon": "heart", "title": hero.name, "text": _s.info.level.format({"level": int(hero.level)}), "detail": hero.text})
 	_threat_title.theme_type_variation = "Muted"
 	_threat.theme_type_variation = "Number"
 	for label: Label in [_threat_title, _threat]:
@@ -75,7 +80,10 @@ func setup(l: Layout) -> void:
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # the log has the rest
 
 	_menu_button.tooltip_text = _s.menu
-	_menu_button.pressed.connect(func() -> void: _open(_menu))
+	_menu_button.pressed.connect(open_menu)
+	_bag_button.tooltip_text = _s.bag_button
+	_bag_button.pressed.connect(open_bag)
+	_bag_button.add_child(Icon.new("bag", Color(_p.ui_gold), 26))
 	_menu_button.add_child(Icon.new("menu", Color(_p.ui_gold), 22))
 	_pad_toggle.tooltip_text = _s.pad_toggle
 	_pad_toggle.toggle_mode = true
@@ -89,22 +97,26 @@ func setup(l: Layout) -> void:
 	_pad.dir_pressed.connect(dir_pressed.emit)
 	_pad.cardinal_pressed.connect(cardinal_pressed.emit)
 
-	_progress = _card(_s.progress, _progress_track(), _s.stage)
-	_relics = _card(_s.relics, _relic_slots(), _s.relics_locked)
+	_track = _progress_track()
+	_progress = _card(_s.progress, _track, "")
+	_worn.alignment = BoxContainer.ALIGNMENT_CENTER
+	_worn.add_theme_constant_override("separation", 5)
+	_gear = _card(_s.bag.title, _worn, "")
+	_gear.get_child(0).get_child(-1).hide()
 	_inventory = _card(_s.log, null, "")
 	_recent = _inventory.get_child(0).get_child(1)
 	_recent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_recent.clip_text = true # or its first, zero-width layout stretches the card
 	_recent.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _relics, _inventory, _badge, _name, _hp, _state, _threat_title, _threat, _round, _hint]:
+	for n: Control in [_top, _threat_panel, _hint_panel, _bottom, _progress, _gear, _inventory, _badge, _name, _hp, _state, _threat_title, _threat, _round, _hint]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE # swipes may start anywhere but on a button
 		add_child(n)
-	for n: Control in [_log_button, _pad, _menu_button, _pad_toggle, _info]:
+	for n: Control in [_log_button, _pad, _menu_button, _bag_button, _pad_toggle, _info]:
 		add_child(n)
 	_info.details_pressed.connect(func(info: Dictionary) -> void: _detail.open_info(info, layout))
 	_info.closed.connect(select.bind(InfoPanel.NOTHING))
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for b: Button in [_log_button, _menu_button, _pad_toggle]:
+	for b: Button in [_log_button, _menu_button, _bag_button, _pad_toggle]:
 		b.focus_mode = Control.FOCUS_NONE # arrow keys belong to the board
 	_build_sheets()
 	layout.layout_changed.connect(_place)
@@ -120,7 +132,8 @@ func refresh() -> void:
 func on_board(board: Board) -> void:
 	_lines.clear()
 	_now = ""
-	_death.hide()
+	for sheet in _sheets():
+		sheet.hide()
 	_info.update(board)
 	selection_changed.emit(_info.selected())
 	_show_board(board)
@@ -137,9 +150,6 @@ func on_turn(events: Array[Dictionary], board: Board) -> void:
 	_info.follow(events)
 	_info.update(board)
 	selection_changed.emit(_info.selected())
-	for e in events:
-		if e.type == "hero_died":
-			_killer = e.cause
 	_now = LogFormatter.line(events, Data.tables)
 	if _now != "" and events[0].type != "blocked":
 		_lines.insert(0, _now)
@@ -159,17 +169,52 @@ func show_preview(events: Array[Dictionary]) -> void:
 		_show_hint()
 
 
-func show_death(board: Board) -> void:
-	_death_cause.text = _s.died_by.format({"cause": LogFormatter.cause(_killer, Data.tables)})
-	_death_stats.text = _s.died_stats.format({"turn": board.turn, "threat": board.threat, "kills": board.hero.kills, "gold": board.hero.gold, "matches": board.hero.matches, "best_combo": board.hero.best_combo})
-	_open(_death)
+func _sheets() -> Array[Sheet]:
+	return [_menu, _log, _detail, _loot, _bag, _perks]
+
+
+# Whether something covers the board.
+func busy() -> bool:
+	return _sheets().any(func(sheet: Sheet) -> bool: return sheet.visible)
+
+
+# Esc or back: close what may be closed, else open the menu.
+func back() -> void:
+	if not busy():
+		open_menu()
+		return
+	for sheet in _sheets():
+		if sheet.dismissable:
+			sheet.hide()
+
+
+func offer_loot() -> void:
+	_loot.open_find(_board.hero, layout)
+
+
+func offer_perk(ctx: Dictionary) -> void:
+	_perks.open_flower(_board.hero, ctx, layout)
+
+
+func open_menu() -> void:
+	_abandon.text = _s.menu_abandon
+	_open(_menu)
+
+
+func open_bag(at := "") -> void:
+	if _board.hero.hp > 0:
+		_bag.open_bag(_board.hero, layout, at)
+
+
+# After gear or perks change outside a turn.
+func refresh_hero() -> void:
+	_show_board(_board)
+	_info.update(_board)
 
 
 func _open(sheet: Sheet) -> void:
-	sheet.show()
 	_log_text.text = "\n".join(_lines) if not _lines.is_empty() else String(_s.log_empty)
-	await get_tree().process_frame # labels only know their height once shown
-	sheet.place(layout)
+	sheet.reveal(layout)
 
 
 func _show_board(board: Board) -> void:
@@ -180,12 +225,25 @@ func _show_board(board: Board) -> void:
 	var climb := of * int(Data.tunables.rounds_per_threat)
 	var words := {"left": climb - board.turn % climb, "rounds": int(Data.tunables.rounds_per_threat), "round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat, "marks": ", ".join(Data.tunables.grow_at.values().map(func(v: float) -> String: return str(int(v))))}
 	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else String(_s.round).format(words)
-	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": _s.info.threat_detail.format(words)})
+	var next := Threat.upcoming(board.threat, Data.tables)
+	var mark := {"at": next[0], "name": next[1].name, "text": next[1].text}
+	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": "%s %s" % [_s.info.threat_next.format(mark), _s.info.threat_detail.format(words)]})
+	_progress.get_child(0).get_child(-1).text = String(_s.stage).format(mark)
+	_track.queue_redraw()
 	Tips.put(_round, {"icon": "round", "title": _s.info.round.format(words), "text": _s.info.round_text.format(words), "detail": _s.info.round_detail.format(words)})
 	_round.queue_redraw()
 	var health := Describe.health(board.hero, Data.tables)
 	_hp.set_values(board.hero.hp, Stats.max_hp(board.hero, Data.tables), board.hero.armour)
 	Tips.put(_hp, health)
+	Tips.put(_badge, Describe.level(board.hero, Data.tables.heroes[board.hero.id], Data.tables))
+	_badge.queue_redraw()
+	for old in _worn.get_children():
+		old.free()
+	for slot: String in Data.tables.slots:
+		var icon := ItemIcon.new(board.hero.worn.get(slot, {}), 44, slot)
+		icon.focus_mode = FOCUS_NONE
+		icon.pressed.connect(open_bag.bind(slot))
+		_worn.add_child(icon)
 	for old in _state.get_children():
 		old.free()
 	var shown: Array[Dictionary] = [Describe.damage(board.hero, "melee", Data.tables), Describe.gold(board.hero, Data.tables)]
@@ -223,14 +281,14 @@ func _place() -> void:
 	_threat_panel.visible = landscape
 	_bottom.visible = pad and not landscape
 	_name.visible = landscape # no room beside the threat on a phone
-	for n: Control in [_progress, _relics, _inventory]:
+	for n: Control in [_progress, _gear, _inventory]:
 		n.visible = roomy
 
 	if not landscape:
 		var top := layout.inset_top
 		_put(_top, -1, -1, w + 2, top + l.top_bar + 1)
-		_put(_badge, l.quit_width + m, top + 10, 44, 44)
-		var x: float = l.quit_width + m + 52
+		_put(_badge, m, top + 9, 44, 44)
+		var x: float = m + 56
 		_put(_menu_button, w - 48 - 8, top + 8, 48, 48)
 		_put(_threat_title, w - 122, top + 7, 60, 18)
 		_put(_threat, w - 122, top + 24, 60, 32)
@@ -239,9 +297,10 @@ func _place() -> void:
 		_put(_hp, x, top + 34, w - 130 - x, 18)
 		var bar := h - layout.action_height()
 		_put(_hint_panel, -1, bar - l.event_strip, w + 2, l.event_strip + 1)
-		_put(_hint, m, bar - l.event_strip, w - m * 2 - 48, l.event_strip)
+		_put(_hint, m, bar - l.event_strip, w - m * 2 - 104, l.event_strip)
+		_put(_bag_button, w - 48 * 2 - 16, bar - l.event_strip, 48, l.event_strip)
 		_put(_pad_toggle, w - 48 - 8, bar - l.event_strip, 48, l.event_strip)
-		_put(_log_button, 0, bar - l.event_strip, w - 60, l.event_strip)
+		_put(_log_button, 0, bar - l.event_strip, w - 116, l.event_strip)
 		_put(_bottom, -1, bar, w + 2, layout.action_height() + 1)
 		_put(_pad, (w - _pad.custom_minimum_size.x) / 2.0, bar + 4, _pad.custom_minimum_size.x, _pad.custom_minimum_size.y)
 	else:
@@ -250,6 +309,7 @@ func _place() -> void:
 		var y: float = l.quit_height + m
 		_put(_menu_button, x + side - 48, 8, 48, 44)
 		_put(_pad_toggle, x + side - 48 * 2 - 8, 8, 48, 44)
+		_put(_bag_button, x + side - 48 * 3 - 16, 8, 48, 44)
 		_put(_top, x, y, side, 108)
 		_put(_badge, x + 10, y + 12, 56, 84 if roomy else 56)
 		_put(_name, x + 76, y + 10, side - 86, 26)
@@ -262,7 +322,7 @@ func _place() -> void:
 		_put(_round, x + 8, y + 54, side - 16, 14)
 		y += 74 + m
 		_put(_progress, x, y, side, 0)
-		_put(_relics, x, y + _progress.size.y + m, side, 0)
+		_put(_gear, x, y + _progress.size.y + m, side, 0)
 		_put(_hint_panel, x, h - 72 - m, side, 72)
 		_put(_hint, x + 10, h - 72 - m, side - 20, 72)
 		_put(_log_button, x, h - 72 - m, side, 72)
@@ -277,7 +337,7 @@ func _place() -> void:
 	_name.add_theme_font_size_override("font_size", 14 if _name.size.x < 125 else 18)
 	for bar: Panel in [_top, _hint_panel, _bottom]:
 		bar.theme_type_variation = "" if landscape else "Bar"
-	for b: Button in [_menu_button, _pad_toggle]:
+	for b: Button in [_menu_button, _pad_toggle, _bag_button]:
 		var icon: Control = b.get_child(0)
 		icon.position = (b.size - icon.size) / 2.0
 	_badge.queue_redraw()
@@ -285,7 +345,7 @@ func _place() -> void:
 		_show_board(_board) # the round title depends on the layout
 	_info.place(layout.info_area(), layout.docks_info())
 	selection_changed.emit(_info.selected())
-	for sheet: Sheet in [_menu, _log, _death, _detail]:
+	for sheet in _sheets():
 		sheet.place(layout)
 
 
@@ -320,60 +380,74 @@ func _draw_round() -> void:
 	b.draw(_round)
 
 
-# Five stops, the first two reached.
+# One stop for each threat breakpoint, gold once reached.
 func _progress_track() -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, 20)
-	Tips.put(c, {"icon": "round", "title": _s.info.progress, "text": _s.info.progress_text, "detail": ""})
+	Tips.put(c, {"icon": "round", "title": _s.info.progress, "text": _marks_text(), "detail": ""})
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.draw.connect(func() -> void:
 		var b := TriBatch.new()
 		var mid := c.size.y / 2.0
 		b.line(Vector2(12, mid), Vector2(c.size.x - 12, mid), 1.5, Color(_p.ui_gold_dim))
-		for i in 5:
-			var at := Vector2(lerpf(12, c.size.x - 12, i / 4.0), mid)
-			b.ellipse(at, Vector2(6, 6), Color(_p.ui_gold if i <= 1 else _p.ui_gold_dim))
-			b.ellipse(at, Vector2(3.5, 3.5), Color(_p.ui_gold if i <= 1 else _p.bg))
+		var marks: Array = Data.tables.threat.values()
+		for i in marks.size():
+			var at := Vector2(lerpf(12, c.size.x - 12, i / float(marks.size() - 1)), mid)
+			var reached: bool = _board != null and _board.threat >= marks[i].at
+			b.ellipse(at, Vector2(6, 6), Color(_p.ui_gold if reached else _p.ui_gold_dim))
+			b.ellipse(at, Vector2(3.5, 3.5), Color(_p.ui_gold if reached else _p.bg))
 		b.draw(c))
 	return c
 
 
-func _relic_slots() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for i in 3:
-		var slot := HexButton.new("lock")
-		slot.disabled = true
-		slot.custom_minimum_size = Vector2(56, 60)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		Tips.put(slot, {"icon": "lock", "title": _s.info.relic, "text": _s.info.relic_text, "detail": ""})
-		row.add_child(slot)
-	return row
+func _marks_text() -> String:
+	var lines: PackedStringArray = []
+	for row: Dictionary in Data.tables.threat.values():
+		lines.append("%d: %s." % [int(row.at), row.name])
+	return "\n".join(lines)
 
 
 func _draw_badge(row: Dictionary) -> void:
 	var c := _badge.size / 2.0
 	var r := minf(c.x, c.y)
 	var b := TriBatch.new()
-	b.ellipse(c, Vector2(r, r), Color(_p.ui_gold), Color(_p.ui_gold), 28)
-	b.ellipse(c, Vector2(r, r) * 0.93, Color(_p.bg), Color(_p.stone_light), 28)
+	b.ellipse(c, Vector2(r, r), Color(_p.ui_gold_dim), Color(_p.ui_gold_dim), 28)
+	b.ellipse(c, Vector2(r, r) * 0.88, Color(_p.bg), Color(_p.stone_light), 28)
+	if _board: # experience fills the rim, clockwise from the top
+		var full := PackedVector2Array()
+		var share := clampf(_board.hero.xp / float(Perks.needed(_board.hero.level, Data.tables)), 0.0, 1.0)
+		for i in int(share * 40) + 1:
+			full.append(c + Vector2.from_angle(-PI / 2.0 + TAU * i / 40.0) * r * 0.94)
+		if full.size() > 1:
+			b.polyline(full, maxf(3.0, r * 0.12), Color(_p.select))
 	b.draw(_badge)
 	_badge.draw_set_transform(c + Vector2(0, r * 0.18))
 	TokenPainter.draw_hero(_badge, r * 0.92, row)
+	_badge.draw_set_transform(Vector2.ZERO)
+	if _board:
+		Fx.text(_badge, Vector2(c.x + r * 0.72, c.y + r * 1.02), str(int(_board.hero.level)), 17, Color(_p.select))
 
 
 func _build_sheets() -> void:
 	_menu = Sheet.new(_s.menu)
-	_menu.add_button(_s.menu_new, new_board_pressed.emit)
+	_menu.add_button(_s.menu_close)
 	var sound := _menu.add_button("", Callable(), false)
 	var show_sound := func() -> void: sound.text = _s.sound_off if AudioServer.is_bus_mute(0) else _s.sound_on
 	show_sound.call()
 	sound.pressed.connect(func() -> void:
 		AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+		Save.data.settings.muted = AudioServer.is_bus_mute(0)
+		Save.write()
 		show_sound.call())
-	_menu.add_button(_s.menu_close)
+	_abandon = _menu.add_button("", Callable(), false)
+	_abandon.pressed.connect(func() -> void:
+		if _abandon.text == _s.menu_abandon:
+			_abandon.text = _s.menu_abandon_sure
+			return
+		_menu.hide()
+		abandoned.emit())
+	if OS.has_feature("web"):
+		_menu.add_button(_s.menu_quit, func() -> void: JavaScriptBridge.eval("location.href='/'"))
 	_log = Sheet.new(_s.log)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 260
@@ -384,11 +458,14 @@ func _build_sheets() -> void:
 	_log_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_log_text)
 	_log.add_button(_s.menu_close)
-	_death = Sheet.new(_s.died, false)
-	_death_cause = _death.add_label()
-	_death_stats = _death.add_label(true)
-	_death.add_button(_s.new_run, new_board_pressed.emit)
-	for sheet: Sheet in [_menu, _log, _death, _detail]:
+	_loot.done.connect(sheet_done.emit)
+	_perks.done.connect(sheet_done.emit)
+	_bag.changed.connect(gear_changed.emit)
+	for sheet: Sheet in [_menu, _log, _detail, _bag]:
+		sheet.visibility_changed.connect(func() -> void:
+			if not sheet.visible:
+				sheet_closed.emit())
+	for sheet in _sheets():
 		add_child(sheet)
 	tips.opened.connect(func(tip: Dictionary) -> void: _detail.open_tip(tip, layout))
 	add_child(tips)

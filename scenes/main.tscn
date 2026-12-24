@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/input/dir_input.gd" id="4"]
 [ext_resource type="Script" path="res://src/ui/hud.gd" id="5"]
 [ext_resource type="Script" path="res://src/ui/dev_panel.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/flow.gd" id="8"]
 [ext_resource type="Shader" path="res://src/art/backdrop.gdshader" id="7"]
 
 [sub_resource type="ShaderMaterial" id="backdrop"]
@@ -47,6 +48,9 @@ script = ExtResource("4")
 
 [node name="Hud" type="Control" parent="Ui"]
 script = ExtResource("5")
+
+[node name="Flow" type="Control" parent="Ui"]
+script = ExtResource("8")
 
 [node name="DevPanel" type="Control" parent="Ui"]
 script = ExtResource("6")

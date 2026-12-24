@@ -14,6 +14,19 @@ static func draw_ring(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
+# A second, golden ring with four studs marks an elite.
+static func draw_elite(ci: CanvasItem, size: float) -> void:
+	var gold := Color(Data.art.palette.rare)
+	var c := Vector2(0, 0.34) * size
+	var r := Vector2(0.8, 0.5) * size
+	var b := TriBatch.new()
+	b.glow_ring(c, r, size * 0.12, Color(gold, 0.6))
+	b.glow_ring(c, r, maxf(size * 0.05, 1.5), gold)
+	for i in 4:
+		b.ellipse(c + Vector2.from_angle(PI / 4.0 + PI / 2.0 * i) * r, Vector2.ONE * maxf(size * 0.08, 2.5), gold, Color.WHITE, 8)
+	b.draw(ci)
+
+
 static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	var p: Dictionary = row.palette
 	var b := TriBatch.new()
@@ -89,6 +102,7 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 		"coins": _coins(b, t, size, p)
 		"herbs": _herbs(b, t, size, p)
 		"whetstone": _whetstone(b, t, size, p)
+		"chest": _chest(b, t, size, p)
 	b.draw(ci)
 
 
@@ -271,6 +285,19 @@ static func _herbs(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> v
 				b.poly(shape, Color(p.body), Color(p.light))
 	b.line(t * Vector2(-0.14, 0.2), t * Vector2(0.14, 0.2), size * 0.16, Color(p.outline))
 	b.line(t * Vector2(-0.12, 0.2), t * Vector2(0.12, 0.2), size * 0.08, Color(p.blade))
+
+
+static func _chest(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var lid := t * PackedVector2Array([Vector2(-0.46, -0.1), Vector2(-0.42, -0.34), Vector2(-0.26, -0.46), Vector2(0.26, -0.46), Vector2(0.42, -0.34), Vector2(0.46, -0.1)])
+	var body := t * PackedVector2Array([Vector2(-0.44, -0.08), Vector2(0.44, -0.08), Vector2(0.4, 0.34), Vector2(-0.4, 0.34)])
+	for part: PackedVector2Array in [lid, body]:
+		b.polyline(part, size * 0.12, Color(p.outline), true)
+	b.poly(body, Color(p.body))
+	b.poly(lid, Color(p.body), Color(p.light))
+	b.line(t * Vector2(-0.46, -0.09), t * Vector2(0.46, -0.09), size * 0.05, Color(p.eyes)) # light under the lid
+	for x: float in [-0.28, 0.28]:
+		b.line(t * Vector2(x, -0.42), t * Vector2(x * 0.96, 0.32), size * 0.07, Color(p.blade))
+	b.poly(t * PackedVector2Array([Vector2(-0.09, -0.16), Vector2(0.09, -0.16), Vector2(0.09, 0.06), Vector2(0, 0.12), Vector2(-0.09, 0.06)]), Color(p.blade), Color(p.eyes))
 
 
 static func _whetstone(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:

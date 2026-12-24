@@ -20,6 +20,7 @@ const LETTERS_4 := { KEY_W: Vector2i.UP, KEY_S: Vector2i.DOWN, KEY_A: Vector2i.L
 
 var board: Board
 var view: BoardView
+var blocked := Callable() # true while something covers the board
 var tips: Tips
 var ring: HoldRing: # the long-press gauge
 	set(v):
@@ -44,6 +45,9 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if blocked.is_valid() and blocked.call():
+		_drop()
+		return
 	if event is InputEventScreenTouch and event.pressed and event.index > 0:
 		_drop() # a second finger cancels the swipe
 		if event.index == 2:
