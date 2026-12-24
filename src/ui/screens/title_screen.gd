@@ -42,7 +42,7 @@ func _init() -> void:
 func open(_params: Dictionary) -> void:
 	var s: Dictionary = Data.tables.strings.title
 	_stash.visible = not Save.data.stash.is_empty()
-	_line.text = s.best.format(Save.data.meta) if Save.data.meta.runs > 0 else s.first
+	_line.text = s.best.format(Save.data.meta) if Save.data.meta.runs > 0 else ""
 	ready_for_enter(_play)
 
 
