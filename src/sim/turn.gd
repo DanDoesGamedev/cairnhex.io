@@ -4,7 +4,7 @@
 class_name Turn
 extends RefCounted
 
-const PICKUP_OPS := ["heal", "stat", "armour", "gold"]
+const PICKUP_OPS := ["heal", "stat", "armour", "gold", "loot"]
 
 
 static func resolve(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary]:
@@ -126,6 +126,7 @@ static func _hit_terrain(board: Board, at: Vector2i, dir: int, ctx: Dictionary, 
 	if not row.blocks:
 		ev.append({"type": "nudge", "at": at, "dir": dir})
 		Effects.trigger(board, at, "bump", ctx, ev)
+		Gear.react(board, "crack", at, ctx, ev)
 		return
 	cell.cracks += 1
 	var cleared: bool = cell.cracks >= row.hits
@@ -133,6 +134,7 @@ static func _hit_terrain(board: Board, at: Vector2i, dir: int, ctx: Dictionary, 
 	if cleared:
 		cell.terrain = row.becomes
 		cell.cracks = 0
+	Gear.react(board, "crack", at, ctx, ev)
 
 
 # The hero hits first and a survivor hits back; whoever is twice as fast goes again.
@@ -159,6 +161,10 @@ static func _strike(board: Board, dir: int, at: Vector2i, ctx: Dictionary, ev: A
 	if foe.hp == 0:
 		Effects.die(board, at, "hero", ctx, ev)
 	Effects.check_hero(board, foe.id, ev)
+	if foe.hp > 0 and bump.dealt > 0:
+		Gear.react(board, "hit", at, ctx, ev)
+	if foe.hp > 0 and bump.taken > 0:
+		Gear.react(board, "struck", at, ctx, ev)
 	if foe.hp > 0 and hero.hp > 0:
 		Effects.trigger(board, at, "bump", ctx, ev)
 	return foe.hp == 0
@@ -184,11 +190,14 @@ static func _take(board: Board, cell: Cell, at: Vector2i, ctx: Dictionary, ev: A
 		"armour":
 			hero.armour += amount
 		"gold":
+			amount = Gear.more_gold(hero, amount)
 			hero.gold += amount
 		"stat":
 			hero.bonus[effect.stat] = int(hero.bonus.get(effect.stat, 0)) + amount
 	cell.occupant = {}
 	ev.append({"type": "pickup", "uid": cell.uid, "at": at, "pickup": id, "op": effect.op, "amount": amount})
+	if effect.op == "loot":
+		Items.drop(id, board, at, ctx, ev)
 	if effect.has("condition"):
 		Effects.afflict(board, board.hero_at, effect.condition, -1, ctx, ev)
 
@@ -245,6 +254,8 @@ static func _attack(board: Board, cell: Cell, at: Vector2i, ctx: Dictionary, ev:
 			attack.swings.append(_swing_at_hero(board, foe, "melee", ctx, ev))
 			attack.dealt += attack.swings[-1].dealt
 	Effects.check_hero(board, foe.id, ev)
+	if attack.dealt > 0:
+		Gear.react(board, "struck", at, ctx, ev)
 
 
 # Shots fly straight and hit whatever comes first: hero, enemy, item or mountain.
@@ -262,6 +273,8 @@ static func _shoot(board: Board, from: Vector2i, reach: int, ctx: Dictionary, ev
 		var blow := _swing_at_hero(board, foe, "ranged", ctx, ev)
 		shot.merge({"dealt": blow.dealt, "soaked": blow.soaked, "armour": blow.armour, "miss": blow.miss}, true)
 		Effects.check_hero(board, foe.id, ev)
+		if blow.dealt > 0:
+			Gear.react(board, "struck", from, ctx, ev)
 	elif not cell.occupant.is_empty():
 		shot.hit = cell.occupant.kind
 		shot.target = cell.uid
@@ -287,6 +300,10 @@ static func _end_turn(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> v
 		if rose:
 			board.threat += 1
 		ev.append({"type": "round", "round": done + 1, "threat": board.threat, "rose": rose})
+		var mark := Threat.crossed(board.threat, ctx.data) if rose else {}
+		if not mark.is_empty():
+			ev.append({"type": "breakpoint", "id": mark.id, "threat": board.threat})
+		Gear.new_round(board, ctx, ev)
 	_grow(board, ctx, ev)
 
 

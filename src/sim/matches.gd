@@ -13,10 +13,32 @@ const SHAPES := ["trio", "triangle", "line", "flower", "either"]
 static func find(board: Board, ctx: Dictionary) -> Array[Dictionary]:
 	var kinds := {} # hex -> [id, is it terrain]
 	var all := Hex.all_in_radius(board.radius)
+	var wild := {} # hexes that count as any kind
 	for at in all:
 		var kind := _kind(board.cells[at], ctx)
 		if not kind.is_empty():
 			kinds[at] = kind
+			if not kind[1] and Gear.rule(board.hero, "wild:" + kind[0]) > 0:
+				wild[at] = kind
+	if wild.is_empty():
+		return _groups(all, kinds, ctx)
+	var out: Array[Dictionary] = []
+	var seen := []
+	for kind: Array in kinds.values():
+		if kind in seen:
+			continue
+		seen.append(kind)
+		var as_kind := {}
+		for at: Vector2i in kinds:
+			if kinds[at] == kind or wild.has(at):
+				as_kind[at] = kind
+		for group in _groups(all, as_kind, ctx):
+			if group.cells.any(func(at: Vector2i) -> bool: return kinds[at] == kind):
+				out.append(group)
+	return out
+
+
+static func _groups(all: Array[Vector2i], kinds: Dictionary, ctx: Dictionary) -> Array[Dictionary]:
 	var least := maxi(2, int(ctx.tunables.match_min))
 	var part := {} # hexes that belong to the shape
 	for at in all:
@@ -122,10 +144,12 @@ static func _set_off(board: Board, group: Dictionary, combo: int, ctx: Dictionar
 	var over := cells.size() - maxi(2, int(t.match_min))
 	var scale: float = (1.0 + t.match_size_bonus * maxi(0, over)) * (1.0 + t.combo_step * (combo - 1))
 	var row: Dictionary = ctx.data["terrain" if group.terrain else "modifiers"][group.id]
-	for rule: Dictionary in row.rules:
-		if "match" in rule.on:
-			for effect: Dictionary in rule.effects:
-				Effects.run_match(effect, board, cells, group.id, scale, ctx, ev)
+	for again in 1 + Gear.rule(board.hero, "repeat:" + group.id):
+		for rule: Dictionary in row.rules:
+			if "match" in rule.on:
+				for effect: Dictionary in rule.effects:
+					Effects.run_match(effect, board, cells, group.id, scale, ctx, ev)
+	Gear.react(board, "match", cells[0], ctx, ev, group.id)
 	if t.match_refill == "regrow" and board.hero.hp > 0:
 		for at in cells:
 			var id := HexGen.regrow(board, at, ctx)

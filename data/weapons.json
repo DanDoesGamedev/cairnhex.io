@@ -1,5 +1,9 @@
 [
   { "id": "longsword",   "name": "Longsword",    "kind": "melee",  "damage": 2 },
+  { "id": "dirk",        "name": "Dirk",         "kind": "melee",  "damage": 2 },
+  { "id": "axe",         "name": "Axe",          "kind": "melee",  "damage": 3 },
+  { "id": "warhammer",   "name": "Warhammer",    "kind": "melee",  "damage": 6 },
+  { "id": "greatsword",  "name": "Greatsword",   "kind": "melee",  "damage": 5 },
   { "id": "rusty_blade", "name": "Rusty blade",  "kind": "melee",  "damage": 1 },
   { "id": "club",        "name": "Club",         "kind": "melee",  "damage": 1 },
   { "id": "fangs",       "name": "Sticky fangs", "kind": "melee",  "damage": 0, "inflicts": "webbed" },

@@ -1,0 +1,14 @@
+[
+  {"id": "dirk", "name": "Dirk", "slot": "weapon", "level_min": 1, "weight": 3, "weapon": "dirk", "stats": {"speed": 2}, "art": "item_dirk"},
+  {"id": "axe", "name": "Axe", "slot": "weapon", "level_min": 1, "weight": 3, "weapon": "axe", "stats": {}, "art": "item_axe"},
+  {"id": "warhammer", "name": "Warhammer", "slot": "weapon", "level_min": 3, "weight": 2, "weapon": "warhammer", "stats": {"speed": -2}, "art": "item_warhammer"},
+  {"id": "greatsword", "name": "Greatsword", "slot": "weapon", "level_min": 5, "weight": 2, "weapon": "greatsword", "stats": {"speed": -1}, "art": "item_greatsword"},
+  {"id": "cap", "name": "Leather Cap", "slot": "helm", "level_min": 1, "weight": 3, "stats": {"armour": 1}, "art": "item_cap"},
+  {"id": "iron_helm", "name": "Iron Helm", "slot": "helm", "level_min": 2, "weight": 3, "stats": {"armour": 3, "speed": -1}, "art": "item_iron_helm"},
+  {"id": "soft_boots", "name": "Soft Boots", "slot": "boots", "level_min": 1, "weight": 3, "stats": {"speed": 1}, "art": "item_soft_boots"},
+  {"id": "greaves", "name": "Greaves", "slot": "boots", "level_min": 2, "weight": 3, "stats": {"armour": 3, "speed": -1}, "art": "item_greaves"},
+  {"id": "band", "name": "Iron Band", "slot": "ring", "level_min": 1, "weight": 3, "stats": {"health": 3}, "art": "item_band"},
+  {"id": "signet", "name": "Signet", "slot": "ring", "level_min": 1, "weight": 3, "stats": {"dodge": 4}, "art": "item_signet"},
+  {"id": "charm", "name": "Bone Charm", "slot": "amulet", "level_min": 1, "weight": 3, "stats": {"health": 4}, "art": "item_charm"},
+  {"id": "pendant", "name": "Star Pendant", "slot": "amulet", "level_min": 1, "weight": 3, "stats": {"regen": 2}, "art": "item_pendant"}
+]

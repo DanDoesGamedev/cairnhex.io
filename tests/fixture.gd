@@ -13,6 +13,7 @@ static func ctx(overrides := {}, seed_value := 42) -> Dictionary:
 	data.heroes.bladebound.stats.vitality = 10
 	for id: String in VITALITY:
 		data.enemies[id].stats.vitality = VITALITY[id]
+	data.levels = [{"level": 2, "xp": 9999}] # nobody levels up by accident
 	data.tunables.merge(overrides, true)
 	return {"data": data, "tunables": data.tunables, "rng": SeededRng.new(seed_value)}
 

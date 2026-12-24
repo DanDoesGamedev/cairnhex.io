@@ -1,0 +1,8 @@
+[
+  {"id": "kill", "chance": 0.05, "rare": 0.0},
+  {"id": "kill:brute", "chance": 0.15, "rare": 0.05},
+  {"id": "elite", "chance": 1.0, "rare": 0.3},
+  {"id": "treasure", "chance": 0.12, "rare": 0.0},
+  {"id": "treasure_match", "chance": 1.0, "rare": 0.15},
+  {"id": "chest", "chance": 1.0, "rare": 0.1}
+]
