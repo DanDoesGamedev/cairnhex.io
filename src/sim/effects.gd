@@ -9,6 +9,7 @@ const OPS := {
 	"damage": ["amount"], # everything next to the hex
 	"bolt": ["amount", "reach", "jumps"], # the nearest enemy, then on to others
 	"gold": ["amount"], # [least, most], for the hero
+	"loot": ["source"], # an item, by the odds of a row in drops.json
 	"paint": ["modifier"], # changes the hex's modifier
 	"destroy": [], # leaves a hole; whatever stood there is lost
 }
@@ -47,11 +48,11 @@ static func run(effect: Dictionary, board: Board, at: Vector2i, cause: String, c
 			for dir in 6:
 				harm(board, Hex.neighbor(at, dir), int(effect.amount), cause, ctx, ev)
 		"bolt":
-			_bolt([at], int(effect.jumps) + 1, effect.amount, effect.reach, {}, board, cause, ctx, ev)
+			bolt([at], int(effect.jumps) + 1, effect.amount, effect.reach, {}, board, cause, ctx, ev)
 		"gold":
-			var amount: int = ctx.rng.stream("gold").randi_range(int(effect.amount[0]), int(effect.amount[1]))
-			board.hero.gold += amount
-			ev.append({"type": "gold", "uid": board.cells[at].uid, "at": at, "amount": amount})
+			_give_gold(ctx.rng.stream("gold").randi_range(int(effect.amount[0]), int(effect.amount[1])), board, at, ev)
+		"loot":
+			Items.drop(effect.source, board, at, ctx, ev)
 		"paint":
 			paint(board, at, effect.modifier, ev)
 		"destroy":
@@ -60,7 +61,7 @@ static func run(effect: Dictionary, board: Board, at: Vector2i, cause: String, c
 
 # The same ops for a whole matched group, with every number multiplied by `scale`:
 # condition: every enemy on or next to it. damage: everything on or next to it, the hero too.
-# bolt: every enemy on it, then `jumps` more. gold: `amount` per hex. The rest: once per hex.
+# bolt: every enemy on it, then `jumps` more. gold: `amount` per hex. loot: once. The rest: once per hex.
 static func run_match(effect: Dictionary, board: Board, cells: Array[Vector2i], cause: String, scale: float, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	match String(effect.op):
 		"condition":
@@ -75,17 +76,23 @@ static func run_match(effect: Dictionary, board: Board, cells: Array[Vector2i], 
 			for at in cells:
 				if board.cells[at].has_enemy():
 					_zap(at, at, roundi(effect.amount * scale), struck, board, cause, ctx, ev)
-			_bolt(cells, int(effect.jumps), roundi(effect.amount * scale), effect.reach, struck, board, cause, ctx, ev)
+			bolt(cells, int(effect.jumps), roundi(effect.amount * scale), effect.reach, struck, board, cause, ctx, ev)
 		"gold":
 			var amount := 0
 			for at in cells:
 				amount += ctx.rng.stream("gold").randi_range(int(effect.amount[0]), int(effect.amount[1]))
-			amount = roundi(amount * scale)
-			board.hero.gold += amount
-			ev.append({"type": "gold", "uid": board.cells[cells[0]].uid, "at": cells[0], "amount": amount})
+			_give_gold(roundi(amount * scale), board, cells[0], ev)
+		"loot":
+			Items.drop(effect.source, board, cells[0], ctx, ev)
 		_:
 			for at in cells:
 				run(effect, board, at, cause, ctx, ev, at == board.hero_at)
+
+
+static func _give_gold(amount: int, board: Board, at: Vector2i, ev: Array[Dictionary]) -> void:
+	amount = Gear.more_gold(board.hero, amount)
+	board.hero.gold += amount
+	ev.append({"type": "gold", "uid": board.cells[at].uid, "at": at, "amount": amount})
 
 
 static func _around(cells: Array[Vector2i], board: Board) -> Array[Vector2i]:
@@ -101,6 +108,8 @@ static func _around(cells: Array[Vector2i], board: Board) -> Array[Vector2i]:
 static func afflict(board: Board, at: Vector2i, id: String, turns: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	var hero := at == board.hero_at
 	var unit: Dictionary = board.hero if hero else board.cells[at].occupant
+	if not hero and Gear.rule(board.hero, "extend:" + id) > 0:
+		turns = (int(ctx.data.conditions[id].turns) if turns < 0 else turns) + Gear.rule(board.hero, "extend:" + id)
 	Stats.add_condition(unit, id, ctx.data, turns)
 	var e := {"type": "condition", "uid": -1 if hero else board.cells[at].uid, "at": at, "condition": id}
 	if not hero:
@@ -127,7 +136,7 @@ static func harm(board: Board, at: Vector2i, amount: int, cause: String, ctx: Di
 # After damage has been dealt to an enemy or item.
 static func report_harm(board: Board, at: Vector2i, dealt: int, soaked: int, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	var what := board.cells[at].occupant
-	ev.append({"type": "hurt", "uid": board.cells[at].uid, "at": at, "dealt": dealt, "soaked": soaked, "hp": what.hp, "armour": what.get("armour", 0), "cause": cause})
+	ev.append({"type": "hurt", "uid": board.cells[at].uid, "at": at, "dealt": dealt, "soaked": soaked, "hp": what.hp, "armour": what.get("armour", 0), "cause": cause, "foe": what.kind == "enemy"})
 	if what.hp == 0:
 		die(board, at, cause, ctx, ev)
 
@@ -149,6 +158,9 @@ static func die(board: Board, at: Vector2i, cause: String, ctx: Dictionary, ev: 
 	ev.append({"type": "kill", "uid": cell.uid, "at": at, "enemy": what.id, "cause": cause})
 	if cause != "shot":
 		board.hero.kills += 1
+		Perks.gain(board, what, ctx, ev)
+		var source: String = "elite" if what.get("elite", false) else "kill:" + what.id
+		Items.drop(source if ctx.data.drops.has(source) else "kill", board, at, ctx, ev)
 	if lost:
 		return
 	var row: Dictionary = ctx.data.enemies[what.id]
@@ -159,6 +171,8 @@ static func die(board: Board, at: Vector2i, cause: String, ctx: Dictionary, ev: 
 	if amount > 0 and cell.terrain != "hole":
 		cell.occupant = {"kind": "pickup", "id": "coins", "hp": int(ctx.data.pickups.coins.hp), "amount": amount}
 		ev.append({"type": "drop", "uid": cell.uid, "at": at, "occupant": cell.occupant.duplicate(), "cause": cause})
+	if cause != "shot":
+		Gear.react(board, "kill", at, ctx, ev)
 
 
 static func paint(board: Board, at: Vector2i, modifier: String, ev: Array[Dictionary]) -> void:
@@ -234,7 +248,7 @@ static func _conditions(board: Board, at: Vector2i, ctx: Dictionary, ev: Array[D
 
 
 # Strikes the enemy nearest to any of `from`, then the one nearest to that, `count` in all.
-static func _bolt(from: Array[Vector2i], count: int, amount: int, reach: int, struck: Dictionary, board: Board, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+static func bolt(from: Array[Vector2i], count: int, amount: int, reach: int, struck: Dictionary, board: Board, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	for i in count:
 		var best := Vector2i.MAX
 		var source := Vector2i.MAX

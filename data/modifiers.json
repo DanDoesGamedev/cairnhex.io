@@ -19,8 +19,8 @@
     "text": "Blocks the way. Bump it and it caves in, leaving a hole.", "detail": "Slide it under an enemy and they fall in, gold and all.",
     "rules": [ { "on": ["bump", "under"], "effects": [ { "op": "destroy" } ] } ] },
   { "id": "treasure", "name": "Treasure", "cause": "treasure", "art": "mod_treasure", "spent": true,
-    "text": "Step on it for 3 to 6 gold.", "detail": "Only you can open it.",
-    "rules": [ { "on": ["enter"], "effects": [ { "op": "gold", "amount": [3, 6] } ] },
-               { "on": ["match"], "effects": [ { "op": "gold", "amount": [5, 8] } ] } ],
-    "match": "gives 5 to 8 gold for each hex." }
+    "text": "Step on it for 3 to 6 gold, and sometimes an item.", "detail": "Only you can open it.",
+    "rules": [ { "on": ["enter"], "effects": [ { "op": "gold", "amount": [3, 6] }, { "op": "loot", "source": "treasure" } ] },
+               { "on": ["match"], "effects": [ { "op": "gold", "amount": [5, 8] }, { "op": "loot", "source": "treasure_match" } ] } ],
+    "match": "gives 5 to 8 gold for each hex, and an item." }
 ]

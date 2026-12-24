@@ -1,0 +1,7 @@
+[
+  {"id": "weapon", "name": "Weapon", "size": [1, 3], "shape": "sword"},
+  {"id": "helm", "name": "Helm", "size": [2, 2], "shape": "helm"},
+  {"id": "boots", "name": "Boots", "size": [2, 2], "shape": "boots"},
+  {"id": "ring", "name": "Ring", "size": [1, 1], "shape": "ring"},
+  {"id": "amulet", "name": "Amulet", "size": [1, 1], "shape": "amulet"}
+]

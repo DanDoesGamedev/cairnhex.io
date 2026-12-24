@@ -11,7 +11,12 @@ var selected := false:
 var modifier := "":
 	set(v):
 		modifier = v
+		_stir.visible = v != ""
+		set_process(v != "" and not _calm)
 		queue_redraw()
+static var _calm := UrlFlags.prefers_reduced_motion()
+var _stir := Node2D.new() # what moves on a modifier
+var _wait := 0.0
 var _uid: int
 var terrain: String
 var _cracks: int
@@ -24,6 +29,19 @@ func _init(uid: int, ground: String, cracks: int, size: float, pointy: bool) -> 
 	_size = size
 	_pointy = pointy
 	set_terrain(ground, cracks)
+	_stir.draw.connect(func() -> void:
+		if modifier != "":
+			HexPainter.stir(_stir, _size, Data.art.rows[Data.tables.modifiers[modifier].art], Time.get_ticks_msec() / 1000.0, _uid))
+	add_child(_stir)
+	set_process(false)
+
+
+# Slow movement doesn't need every frame.
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait <= 0.0:
+		_wait = 0.06
+		_stir.queue_redraw()
 
 
 func set_terrain(to: String, cracks: int) -> void:

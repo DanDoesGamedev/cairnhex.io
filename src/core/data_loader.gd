@@ -6,7 +6,7 @@ const REQUIRED := {
 	"terrain": ["id", "name", "text", "blocks", "enemy_mult", "art"],
 	"spawn": ["threat_min", "weights", "enemy_chance", "enemy_share", "pickup_chance", "modifier_chance", "modifiers"],
 	"heroes": ["id", "name", "text", "level", "stats", "traits", "art"],
-	"enemies": ["id", "name", "text", "level", "stats", "traits", "gold", "min_threat", "weight", "terrain", "art"],
+	"enemies": ["id", "name", "text", "level", "stats", "traits", "gold", "xp", "min_threat", "weight", "terrain", "art"],
 	"stats": ["id", "name", "base", "icon", "text", "detail"],
 	"traits": ["id", "name", "icon", "text", "detail"],
 	"weapons": ["id", "name", "kind", "damage"],
@@ -15,6 +15,13 @@ const REQUIRED := {
 	"abilities": ["id", "name", "text", "detail", "cause", "icon", "when", "effects"],
 	"difficulties": ["id", "name", "enemy_mult"],
 	"pickups": ["id", "name", "text", "hp", "min_threat", "weight", "effect", "art"],
+	"slots": ["id", "name", "size", "shape"],
+	"items": ["id", "name", "slot", "level_min", "weight", "stats", "art"],
+	"affixes": ["id", "name", "kind", "slots", "level_min", "weight", "roll", "grow"],
+	"drops": ["id", "chance", "rare"],
+	"threat": ["id", "at", "name", "icon", "text", "effects"],
+	"levels": ["level", "xp"],
+	"perks": ["id", "path", "name", "icon", "value", "needs"],
 	"dev_actions": ["id", "label", "type"],
 }
 const ART_REQUIRED := ["id", "painter", "palette", "params"]
@@ -73,7 +80,7 @@ func _index(file: String, raw: Variant, required: Array) -> Variant:
 
 
 func _check_links() -> void:
-	for stem: String in ["terrain", "heroes", "enemies", "pickups", "modifiers"]:
+	for stem: String in ["terrain", "heroes", "enemies", "pickups", "modifiers", "items"]:
 		for row: Dictionary in tables[stem].values():
 			if not art.rows.has(row.art):
 				errors.append("%s.json (%s): art \"%s\" is not in art.json" % [stem, row.id, row.art])
@@ -102,6 +109,7 @@ func _check_links() -> void:
 			errors.append("pickups.json (%s): effect op must be one of %s" % [row.id, ", ".join(Turn.PICKUP_OPS)])
 		if row.effect.has("condition") and not tables.conditions.has(row.effect.condition):
 			errors.append("pickups.json (%s): condition \"%s\" is not in conditions.json" % [row.id, row.effect.condition])
+	_check_gear()
 	for i: int in tables.spawn.size():
 		for id: String in tables.spawn[i].weights:
 			if not tables.terrain.has(id):
@@ -109,6 +117,60 @@ func _check_links() -> void:
 		for id: String in tables.spawn[i].modifiers:
 			if not tables.modifiers.has(id):
 				errors.append("spawn.json row %d: modifier \"%s\" is not in modifiers.json" % [i, id])
+
+
+func _check_gear() -> void:
+	for row: Dictionary in tables.items.values():
+		if not tables.slots.has(row.slot):
+			errors.append("items.json (%s): slot \"%s\" is not in slots.json" % [row.id, row.slot])
+		if row.slot == "weapon" and tables.weapons.get(row.get("weapon"), {}).get("kind") != "melee":
+			errors.append("items.json (%s): \"weapon\" must be a melee row in weapons.json" % row.id)
+		for id: String in row.stats:
+			if id != "health" and not tables.stats.has(id):
+				errors.append("items.json (%s): stat \"%s\" is not in stats.json" % [row.id, id])
+	for row: Dictionary in tables.affixes.values():
+		_check_boon("affixes", row)
+		if not row.kind in ["prefix", "suffix"]:
+			errors.append("affixes.json (%s): kind must be prefix or suffix" % row.id)
+		for id: String in row.slots:
+			if not tables.slots.has(id):
+				errors.append("affixes.json (%s): slot \"%s\" is not in slots.json" % [row.id, id])
+	for row: Dictionary in tables.perks.values():
+		_check_boon("perks", row)
+		for id: String in row.needs:
+			if not tables.perks.has(id):
+				errors.append("perks.json (%s): needs \"%s\", which is not a perk" % [row.id, id])
+	for id: String in ["kill", "elite", "chest"]:
+		if not tables.drops.has(id):
+			errors.append("drops.json: needs a \"%s\" row" % id)
+	for row: Dictionary in tables.threat.values():
+		for effect: Dictionary in row.effects:
+			if not effect.get("op") in Threat.OPS:
+				errors.append("threat.json (%s): effect op must be one of %s" % [row.id, ", ".join(Threat.OPS)])
+
+
+# An affix or perk: exactly one of stat, rule and hook, and words for all but stats.
+func _check_boon(stem: String, row: Dictionary) -> void:
+	var kinds := ["stat", "rule", "hook"].filter(func(k: String) -> bool: return row.has(k))
+	var wrong := ""
+	if kinds.size() != 1:
+		wrong = "needs one of stat, rule or hook"
+	elif row.has("stat"):
+		wrong = "" if row.stat == "health" or tables.stats.has(row.stat) else "stat \"%s\" is not in stats.json" % row.stat
+	elif not row.has("text"):
+		wrong = "needs text"
+	elif row.has("rule"):
+		var parts: PackedStringArray = row.rule.split(":")
+		if not Gear.RULES.has(parts[0]) or (parts.size() > 1 and not tables[Gear.RULES[parts[0]]].has(parts[1])):
+			wrong = "rule \"%s\" is not known" % row.rule
+	elif not row.hook.get("on") in Gear.MOMENTS or not row.hook.get("op") in Gear.OPS:
+		wrong = "hook needs \"on\" from %s and \"op\" from %s" % [", ".join(Gear.MOMENTS), ", ".join(Gear.OPS)]
+	elif row.hook.op == "condition" and not tables.conditions.has(row.hook.get("condition")):
+		wrong = "hook needs a condition from conditions.json"
+	elif row.hook.has("id") and not tables.modifiers.has(row.hook.id):
+		wrong = "hook id \"%s\" is not in modifiers.json" % row.hook.id
+	if wrong != "":
+		errors.append("%s.json (%s): %s" % [stem, row.id, wrong])
 
 
 func _check_effects(stem: String, id: String, effects: Array) -> void:
@@ -122,6 +184,8 @@ func _check_effects(stem: String, id: String, effects: Array) -> void:
 				errors.append("%s.json (%s): %s needs \"%s\"" % [stem, id, op, key])
 		if op == "condition" and not tables.conditions.has(effect.get("condition")):
 			errors.append("%s.json (%s): condition \"%s\" is not in conditions.json" % [stem, id, effect.get("condition")])
+		if op == "loot" and not tables.drops.has(effect.get("source")):
+			errors.append("%s.json (%s): source \"%s\" is not in drops.json" % [stem, id, effect.get("source")])
 		if op == "paint" and not tables.modifiers.has(effect.get("modifier")):
 			errors.append("%s.json (%s): modifier \"%s\" is not in modifiers.json" % [stem, id, effect.get("modifier")])
 

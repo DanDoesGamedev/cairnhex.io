@@ -83,3 +83,28 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | A treasure match gives gold only | Loot rolls need Stage 4 | Loot roll in #37 |
 | 2026-12-24 | A new move or a tap on the hero finishes the turn being shown | #39; `tap_skips` turns it off | One queued move waited for the animation |
 | 2026-12-24 | Stage 3 (#35 to #40) is one PR | Dan asked to carry on through the stage | One issue per PR, for this stage |
+| 2026-12-24 | Stages 4 and 5 and levels and perks (#87 to #89) are one PR | Dan: "keep building, I want lots to test at once" | One issue per PR, for this batch |
+| 2026-12-24 | Stop before #55. Skills (#56), bosses (#57) and the rest of the MVP wait for its `approved` label. #87 to #89 don't name #55, so they went ahead | Decision gate |  |
+| 2026-12-24 | Breakpoints at threat 3, 6, 9, 12, then every 3, and they carry all enemy levels | Threat rises every 30 turns, so every 5 threat would be 150 turns apart | Every 5 threat in #48; `enemy_level_every` |
+| 2026-12-24 | Gear and perks share one engine: a row is a `stat`, a `rule` or a `hook` | New items and perks stay data only | Separate perk effects in #88 |
+| 2026-12-24 | Affix values grow with item level instead of coming in tiers | One row for each affix instead of three or four | `tier` in #41 |
+| 2026-12-24 | Bonus health from gear and perks is flat; enemies gain levels faster than first planned | Measured: Vitality from gear, multiplied by level, made a bot unkillable |  |
+| 2026-12-24 | Armour from gear comes back each round | Otherwise armour gear would be spent after one fight |  |
+| 2026-12-24 | Percent poison damage became "your poison lasts longer"; Arcana, Perception, energy and hero ranged weapons have no items yet | They would do nothing until skills exist (#56) | Affix list in #41 |
+| 2026-12-24 | A chest is an item you walk onto, not something to bump | Same rules as every other item | Burst on bump in #44 |
+| 2026-12-24 | Finds open by themselves after the turn, with what they would change already shown | One tap to wear; no separate Compare step | Take, Compare, Leave in #46 |
+| 2026-12-24 | Ancestral gear always returns to the stash (`ancestral_returns`) | #50 never offers ancestral items again and #53 removes them on use: together, every brought item would be lost for good. Dan to confirm; the dev panel switches it | Removal in #53 |
+| 2026-12-24 | An empty stash goes from the title straight into a run | Nothing to choose yet | Title, then loadout, in #54 |
+| 2026-12-24 | Affixes met are not recorded for the library yet | The library screen doesn't exist | Last bullet of #42 |
+| 2026-12-24 | iOS Safari deletes a site's storage after 7 days without a visit; the dev panel can copy and paste a save | Browser rule, from #51 |  |
+| 2026-12-24 | Simulated runs: about 370 turns to threat 13 for a careless bot, 410 to threat 14 for a careful one, with about 20 finds (median; 10 and 8 runs). Without gear or levels: 170 turns, threat 6 | Measured, not yet played by people | Run length rows above |
+| 2026-12-24 | Ancestral gear brought on a run comes back only if it is chosen at the reaper | Dan's answer. It can now be offered again, which #50 ruled out; otherwise it could never come back | "Ancestral gear always returns", above |
+| 2026-12-24 | Closing or reloading the page during a run loses the gear that was brought | Follows from the row above: it leaves the stash at the start, and runs aren't saved | |
+| 2026-12-24 | No tagline on the title | Dan | |
+| 2026-12-24 | Ancestral gear is never lost: what is brought is a copy, and the reaper adds to the stash | Dan: it is how gear builds up between runs | "comes back only if it is chosen at the reaper" and "loses the gear that was brought", above |
+| 2026-12-24 | Bought gear isn't ancestral. If any is worn, the reaper offers at least one bought item | Dan. Read as a guaranteed place on the blanket, not an extra item kept. The reaper's side is built; the smith (#91) must mark what it sells as `bought` and keep the mark in the save | |
+| 2026-12-24 | The reaper is silent: an empty black hood, a stirring cloak, no lines of its own | Dan | "the reaper thinks you're an idiot" in #50 |
+| 2026-12-24 | Items lie on the blanket as they are, slightly turned, without frames; rarity shows once one is picked | Dan | Item frames on the blanket |
+| 2026-12-24 | Muted palette, and modifiers as ground motifs with slow movement instead of icons | Dan: Diablo 2 colours, dark supernatural horror. Each motif has its own shape, so colour is still not the only clue. Reduced motion stops the movement | Modifier icons and glowing rims |
+| 2026-12-24 | The hero is drawn in what they wear; an empty slot shows a base outfit | Dan | |
+| 2026-12-24 | v0.5 | Dan asked for all of it to be merged, after being asked about v0.5 | |

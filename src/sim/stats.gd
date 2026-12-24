@@ -5,14 +5,25 @@ extends RefCounted
 
 
 # Each extra level adds a health point (through the health formula), a Strength and a Perception.
-static func new_unit(kind: String, row: Dictionary, extra := 0) -> Dictionary:
+static func new_unit(kind: String, row: Dictionary, extra := 0, elite := 0.0) -> Dictionary:
 	var level := int(row.level) + extra
-	return {
+	var unit := {
 		"kind": kind, "id": row.id, "level": level, "hp": hp_for(int(row.stats.vitality), level, kind == "hero" or row.get("boss", false)), "armour": int(row.stats.get("armour", 0)),
 		"regen": 0, # tenths of a health point saved up
 		"conditions": [], # {id, turns, fresh}
 		"bonus": {"strength": extra, "perception": extra} if extra > 0 else {}, # stat -> amount gained during the run
 	}
+	if elite > 0.0: # `elite`: the share added to its fighting stats
+		unit.elite = true
+		for stat: String in ["strength", "perception", "vitality"]:
+			unit.bonus[stat] = int(unit.bonus.get(stat, 0)) + ceili(int(row.stats.get(stat, 0)) * elite)
+		unit.hp += unit.bonus.vitality * (level if row.get("boss", false) else 1)
+	return unit
+
+
+# Pacifists stay humble.
+static func may_be_elite(row: Dictionary) -> bool:
+	return not row.traits.has("pacifist")
 
 
 static func row(unit: Dictionary, data: Dictionary) -> Dictionary:
@@ -25,7 +36,7 @@ static func value(unit: Dictionary, stat: String, data: Dictionary) -> int:
 	if stat == "strength" and not can_melee(unit, data):
 		return 0
 	var normal: float = data.stats[stat].get("normal", 0)
-	var total := int(row(unit, data).stats.get(stat, normal)) + int(unit.bonus.get(stat, 0)) + from_conditions(unit, stat, data)
+	var total := int(row(unit, data).stats.get(stat, normal)) + int(unit.bonus.get(stat, 0)) + from_conditions(unit, stat, data) + Gear.stat(unit, stat)
 	return maxi(1 if stat in ["strength", "speed"] else 0, total)
 
 
@@ -41,7 +52,7 @@ static func hp_for(vitality: int, level: int, big: bool) -> int:
 
 
 static func max_hp(unit: Dictionary, data: Dictionary) -> int:
-	return hp_for(value(unit, "vitality", data), unit.level, unit.kind == "hero" or row(unit, data).get("boss", false))
+	return hp_for(value(unit, "vitality", data), unit.level, unit.kind == "hero" or row(unit, data).get("boss", false)) + Gear.stat(unit, "health")
 
 
 # Without a Strength of its own, a unit can't bump or hit back.
@@ -51,6 +62,8 @@ static func can_melee(unit: Dictionary, data: Dictionary) -> bool:
 
 # The weapon row for "melee" or "ranged"; empty for bare hands or no bow.
 static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictionary:
+	if kind == "melee" and unit.has("gear") and unit.gear.weapon != "":
+		return data.weapons[unit.gear.weapon]
 	return data.weapons.get(row(unit, data).get(kind, ""), {})
 
 

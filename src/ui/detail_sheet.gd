@@ -5,13 +5,11 @@ extends Sheet
 var _heading: Label
 var _lead := Label.new()
 var _rows := VBoxContainer.new()
-var _scroll := ScrollContainer.new()
 
 
 func _init() -> void:
 	super("")
 	_heading = box.get_child(0).get_child(1)
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var all := VBoxContainer.new()
 	all.size_flags_horizontal = SIZE_EXPAND_FILL
 	all.add_theme_constant_override("separation", 10)
@@ -19,8 +17,7 @@ func _init() -> void:
 	_lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	all.add_child(_lead)
 	all.add_child(_rows)
-	_scroll.add_child(all)
-	box.add_child(_scroll)
+	box.add_child(all)
 	add_button(Data.tables.strings.menu_close)
 
 
@@ -40,13 +37,8 @@ func _open(title: String, text: String, tips: Array, layout: Layout) -> void:
 	for tip: Dictionary in tips:
 		_rows.add_child(_row(tip))
 	_rows.visible = not tips.is_empty()
-	show()
 	_scroll.scroll_vertical = 0
-	for i in 2: # wrapped text needs a frame to settle
-		place(layout)
-		await get_tree().process_frame
-	_scroll.custom_minimum_size.y = minf(_scroll.get_child(0).get_combined_minimum_size().y, layout.size.y * 0.6)
-	place(layout)
+	reveal(layout)
 
 
 func _row(tip: Dictionary) -> Control:

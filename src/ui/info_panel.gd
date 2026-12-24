@@ -29,6 +29,7 @@ var _close := Button.new()
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	visibility_changed.connect(func() -> void: _fit.call_deferred())
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -146,16 +147,15 @@ func place(area: Rect2, dock: bool) -> void:
 
 
 func _fit() -> void:
-	if not visible or not has_meta("area"):
+	if not is_visible_in_tree() or not has_meta("area"): # nothing is laid out while hidden
 		return
 	var area: Rect2 = get_meta("area")
 	var beside: float = 300.0 if _info.stats.is_empty() else 230.0 # at the top, it keeps clear of the buttons
 	_text.custom_minimum_size.x = area.size.x - (beside if docked else 30.0)
 	_text.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_panel.size = Vector2(area.size.x, area.size.y if docked else 0.0)
-	if not docked:
-		await get_tree().process_frame # wrapped rows only know their height once laid out
-		_panel.size.y = 0
+	await get_tree().process_frame # wrapped rows only know their height once laid out
+	_panel.size.y = area.size.y if docked else 0.0
 	size = _panel.size
 	position = Vector2(area.position.x, area.end.y - size.y)
 	_details.position = Vector2(size.x - 88, 0)
@@ -182,6 +182,6 @@ func _draw_portrait() -> void:
 	var art: Dictionary = rows[tables.heroes[_board.hero.id].art if c == null else tables["enemies" if c.has_enemy() else "pickups"][c.occupant.id].art]
 	TokenPainter.draw_ring(_portrait, 32, art)
 	if c == null:
-		TokenPainter.draw_hero(_portrait, 32, art)
+		TokenPainter.draw_hero(_portrait, 32, art, _board.hero.worn)
 	else:
 		TokenPainter.draw_figure(_portrait, 32, art, Hex.to_pixel(Hex.DIRS[c.occupant.get("dir", 0)], 1.0, Data.tunables.hex_orientation == "pointy").angle())

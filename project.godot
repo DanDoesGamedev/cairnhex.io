@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.6", "GL Compatibility")
 
 Data="*res://src/core/data.gd"
 Rng="*res://src/core/rng.gd"
+Save="*res://src/core/save.gd"
 
 [display]
 

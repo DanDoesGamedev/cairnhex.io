@@ -47,6 +47,8 @@ func _draw() -> void:
 	var enemy: bool = occupant.kind == "enemy"
 	var angle := Hex.to_pixel(Hex.DIRS[occupant.get("dir", 0)], 1.0, Data.tunables.hex_orientation == "pointy").angle()
 	TokenPainter.draw_ring(self, _size, _row)
+	if occupant.get("elite", false):
+		TokenPainter.draw_elite(self, _size)
 	TokenPainter.draw_figure(self, _size, _row, angle)
 	if not enemy and occupant.hp == _max_hp:
 		return # items only show a bar once something has hit them

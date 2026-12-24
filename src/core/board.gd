@@ -15,14 +15,24 @@ var incoming: Dictionary[int, Cell] = {}
 var next_uid := 1
 
 
-static func generate(board_radius: int, ctx: Dictionary) -> Board:
+# `worn`: items brought along. They set the threat it starts at, and so how far the board has grown.
+static func generate(board_radius: int, ctx: Dictionary, worn: Array = []) -> Board:
 	var b := Board.new()
 	b.radius = board_radius
+	b.threat = Items.start_threat(worn, ctx)
+	while b.threat >= ctx.tunables.grow_at.get(str(b.radius), INF):
+		b.radius += 1
 	b.hero = Stats.new_unit("hero", ctx.data.heroes.bladebound)
 	b.hero.kills = 0
 	b.hero.gold = 0
 	b.hero.merge({"matches": 0, "combo": 0, "best_combo": 0, "match_turn": 0})
-	var all := Hex.all_in_radius(board_radius)
+	b.hero.merge({"worn": {}, "bag": [], "finds": [], "perks": [], "picks": 0, "flower": {}, "xp": 0, "reacting": false})
+	for item: Dictionary in worn:
+		b.hero.worn[ctx.data.items[item.base].slot] = item.duplicate(true)
+	Gear.refresh(b.hero, ctx.data)
+	b.hero.hp = Stats.max_hp(b.hero, ctx.data)
+	b.hero.armour += Gear.stat(b.hero, "armour")
+	var all := Hex.all_in_radius(b.radius)
 	for h in all:
 		b.cells[h] = b.new_cell("floor") if h == Vector2i.ZERO else HexGen.make_cell(b, h, ctx)
 	Matches.break_up(b, all, ctx)

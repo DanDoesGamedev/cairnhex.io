@@ -1,0 +1,7 @@
+[
+  {"id": "hardened", "at": 3, "name": "Hardened foes", "icon": "shield", "text": "New enemies are 2 levels higher.", "effects": [{"op": "level", "amount": 2}]},
+  {"id": "elites", "at": 6, "name": "Elites", "icon": "star", "text": "New enemies are 3 levels higher, and some come as elites: far tougher, and they always drop an item.", "effects": [{"op": "level", "amount": 3}, {"op": "elite", "amount": 0.1}]},
+  {"id": "wild_magic", "at": 9, "name": "Wild magic", "icon": "flame", "text": "New enemies are 4 levels higher, and there are more of them and more living hexes.", "effects": [{"op": "level", "amount": 4}, {"op": "enemies", "amount": 0.2}, {"op": "modifiers", "amount": 0.3}]},
+  {"id": "the_deep", "at": 12, "name": "The deep", "icon": "skull", "text": "New enemies are 5 levels higher, and twice as many are elites.", "effects": [{"op": "level", "amount": 5}, {"op": "elite", "amount": 0.1}]},
+  {"id": "deeper", "at": 15, "every": 3, "name": "Deeper still", "icon": "skull", "text": "New enemies are 7 levels higher. It never stops.", "effects": [{"op": "level", "amount": 7}]}
+]

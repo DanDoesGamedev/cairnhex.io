@@ -81,6 +81,7 @@ func show_board(board: Board) -> void:
 	_hero.resize(hex_size)
 	_hero.position = _px(board.hero_at)
 	_hero.armour = board.hero.armour
+	_hero.worn = board.hero.worn
 	_hero.modulate = Color.WHITE if board.hero.hp > 0 else Color.TRANSPARENT
 	_mark_attackers()
 	_world.position = _camera(board.hero_at)
@@ -148,6 +149,8 @@ func _play_beat(beat: Dictionary) -> void:
 		"round":
 			if events[0].rose:
 				_say(Vector2(0, -hex_size), "%s %d" % [Data.tables.strings.threat, events[0].threat], "threat")
+		"breakpoint":
+			_call_out(Data.tables.threat[events[0].id].name)
 		"grow":
 			await _play_grow(events)
 
@@ -168,13 +171,18 @@ func _play_match(e: Dictionary) -> void:
 		for at: Vector2i in e.cells:
 			Fx.burst(_world, _px(at), Color(row.color), row.burst, 0.5 if _calm else 1.0)
 	if e.combo > 1:
-		if is_instance_valid(_callout):
-			_callout.queue_free() # one at a time
-		var top := -position.y + _zone.position.y + 40.0
-		var above := -hex_size * (1.5 * _board.radius + 1.0) - 16.0
-		_callout = Fx.callout(_world, Vector2(0, maxf(top, above)) - _world.position, Data.tables.strings.combo.format(e), _calm)
+		_call_out(Data.tables.strings.combo.format(e))
 	else:
 		Fx.number(_world, _above(e.cells), Data.tables.strings.match, Color(row.color).lightened(0.6))
+
+
+# Big words above the board, one at a time.
+func _call_out(words: String) -> void:
+	if is_instance_valid(_callout):
+		_callout.queue_free()
+	var top := -position.y + _zone.position.y + 40.0
+	var above := -hex_size * (1.5 * _board.radius + 1.0) - 16.0
+	_callout = Fx.callout(_world, Vector2(0, maxf(top, above)) - _world.position, words, _calm)
 
 
 # Just over the topmost hex of a group, clear of the icons.
@@ -242,6 +250,15 @@ func _play_burst(e: Dictionary) -> void:
 			if e.uid >= 0:
 				_views[e.uid].token.set_health(e)
 			_say((_hero if e.uid < 0 else _views[e.uid]).position, "+%d" % e.amount, "heal")
+		"plate":
+			_hero.armour = e.armour
+			_say(_hero.position + Vector2(hex_size * 0.55, 0), "+%d" % e.amount, "armour")
+		"loot":
+			_say(_px(e.at) + Vector2(0, -hex_size * 0.3), Data.tables.strings.item_word, "rare")
+			Fx.sparks(_world, _px(e.at), Color(p.rare))
+		"level_up":
+			_call_out(Data.tables.strings.info.level.format(e))
+			Fx.pulse(_world, _hero.position, Hex.corners(hex_size * 0.9, pointy), Color(p.ui_gold))
 		"fuse":
 			_views[e.uid].token.occupant.fuse = e.left
 			_views[e.uid].token.queue_redraw()
@@ -436,6 +453,8 @@ func _play_pickup(e: Dictionary) -> void:
 	_views[e.uid].drop_token(0.3)
 	if e.op == "armour":
 		_hero.armour += e.amount
+	if e.op == "loot":
+		return
 	_say(_px(e.at), "+%d" % e.amount, {"heal": "heal", "armour": "armour", "gold": "treasure"}.get(e.op, "ui_gold"))
 
 

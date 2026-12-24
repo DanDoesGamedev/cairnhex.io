@@ -10,6 +10,8 @@
 
 **Platform:** web only (GitHub Pages and the DDGD hub). **Mobile first:** portrait 390×844 touch is the primary layout; desktop landscape is a second layout of the same scenes.
 
+**Mood:** dark supernatural horror in a muted, Diablo 2-like palette. Nothing glows brightly; a modifier marks the ground with a thin rim, a motif and slow movement, never a big icon. The hero wears what is equipped.
+
 **Visual target:** the *simple* stage mockups in [`.dev/reference/stages/`](../.dev/reference/stages/) (dark dungeon, bevelled hex tiles, gold-trimmed panels, glowing modifier rims). Placeholders are **code art** (drawn with `_draw()`, shaders, `StyleBoxFlat`), no image files until the Release art pass. `hifi_not_target_stash.jpg` is **not** the target.
 
 ---
@@ -132,7 +134,60 @@ Hero and enemies share one stat block (`src/sim/stats.gd`; words in `data/stats.
 | Armour | Lost before HP; doesn't regenerate, can be added to. Shown as steel plates on the hero and over HP bars; losing it floats up in steel blue, and the last point breaks off in shards |
 | Regen | HP per round, tracked in tenths |
 
-The last five show only when they differ from normal. Enemies gain a level every `enemy_level_every` threat: +1 HP, Strength and Perception.
+The last five show only when they differ from normal. Each enemy level is +1 HP, Strength and Perception; threat breakpoints add levels (below).
+
+Gear and perks can also give flat **Health**, which is not multiplied by level as Vitality is.
+
+### Loot
+
+- **Item** = `{base, level, affixes: [{id, value}], ancestral}`. Rarity is counted from its affixes: none is plain, up to one of each kind is magic, more is rare (at most two of each). Resolved numbers are never saved, so a rebalance reaches old items.
+- **Item level** = threat. An affix value is its `roll`, plus 1 for every `grow` item levels.
+- **Sources** (`data/drops.json`): any kill, a brute, an elite (always), stepping on treasure, a treasure match (always), and a **chest**, an item you walk onto.
+- **When:** finds wait in `hero.finds` until the turn has played, then open one at a time: wear, put in the bag, or leave.
+- **Bag:** a `bag_size` grid. Items take up cells by slot (`data/slots.json`). Wearing something is free, but not while a turn plays.
+- **Worn armour** is topped up at the start of each round.
+
+### Gear and perks: one engine (`src/sim/gear.gd`)
+
+An affix or perk row has exactly one of:
+
+| Field | Does |
+|---|---|
+| `stat` | Adds to a stat, or to `health` |
+| `rule` | Changes how the board works, e.g. lightning is wild in matches, fire triggers twice, enemies arrive poisoned |
+| `hook` | `{on, id?, op, condition?}`: an effect at a moment (`match`, `kill`, `hit`, `struck`, `crack`, `round`) |
+
+A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
+
+```json
+{ "base": "band", "level": 5, "ancestral": false,
+  "affixes": [ { "id": "serpents", "value": 3 }, { "id": "thorned", "value": 4 }, { "id": "venom", "value": 2 } ] }
+```
+
+### Experience and perks
+
+- A kill gives the enemy's `xp`, more for its level. `data/levels.json` holds what each level needs; the last row repeats.
+- A level raises max health and heals by as much, then opens the **perk flower**: 7 perks whose `needs` are met, leaning (`perk_path_lean`) towards paths already begun.
+- A **reroll** never shows the perks just turned down, and shrinks the flower: 7, 5, 3, 1 (`perk_flower`).
+- Four paths of three (blade, venom, storm, stone), plus small perks that can be taken again.
+
+### Threat breakpoints (`data/threat.json`)
+
+| Threat | What changes, for **new** hexes only |
+|---|---|
+| 3 | Enemies are 2 levels higher |
+| 6 | 3 more levels, and elites: `elite_bonus` more of every stat, a gold ring, always a drop |
+| 9 | 4 more levels, 20% more enemies, 30% more modifiers |
+| 12 | 5 more levels, twice the elites |
+| 15, then every 3 | 7 more levels |
+
+### After a run
+
+- **Summary:** counted from the events of the run (`src/core/run_stats.gd`).
+- **Reaper:** see *Equipment and death* below. **Stash:** `stash_size` items.
+- **Next run:** bring up to `loadout_slots` ancestral items, one for each slot. Starting threat = 1 + their power × `threat_per_power`, at most `start_threat_max`. The board starts at the size that threat has.
+- **Ancestral gear is never lost:** what you bring is a copy, so the stash only grows. The reaper adds to it. `ancestral_returns` (dev panel) can switch this off: then what you bring has to be won back.
+- **Save:** `user://save.json` (IndexedDB in a browser), versioned, with a migration for each step (`src/core/save_file.gd`).
 
 ### Traits (`data/traits.json`)
 
@@ -182,6 +237,11 @@ The last five show only when they differ from normal. Enemies gain a level every
 | `hero_move` | `from`, `to` (`line_shift` only) |
 | `recentre` | `offset`; the events after it are a second slide |
 | `round` | `round`, `threat`, `rose`: a new round begins |
+| `breakpoint` | `id`, `threat`: threat crossed a row of `data/threat.json` |
+| `loot` | `uid`, `at`, `item`: something was found; the player chooses after the turn |
+| `gear` | `from` (affix or perk id), `op`, `amount`: gear did something (log only) |
+| `plate` | `amount`, `armour`: worn armour topped up |
+| `level_up` | `level` |
 | `blocked` | `at`, `dir`, `reason` (`terrain`, `edge` or `no_strength`); always alone, and the board is unchanged |
 
 ### Edge cases
@@ -210,10 +270,14 @@ The sim reads rows; it never hard-codes them.
 | `data/heroes.json` | a hero | `id`, `level`, `stats{}`, `traits{}`, `melee`, `ranged`, `text`, `art`; later its skills and energy source |
 | `data/strings.json` | player-facing text | key: text |
 | `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
-| `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
-| `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
+| `data/slots.json` | an equipment slot | `id`, `name`, `size` (cells in the bag) |
+| `data/items.json` | an item base | `id`, `name`, `slot`, `level_min`, `weight`, `weapon`, `stats{}`, `art` |
+| `data/affixes.json` | an affix | `id`, `name`, `kind` (prefix/suffix), `slots`, `level_min`, `weight`, `roll[least, most]`, `grow`, `text`, and `stat`, `rule` or `hook` |
+| `data/drops.json` | a source of loot | `id`, `chance`, `rare` (added to the chance of a rare) |
+| `data/levels.json` | a hero level | `xp` needed for the next |
+| `data/perks.json` | a perk | `id`, `name`, `path`, `needs[]`, `repeat`, `icon`, `text`, `value`, and `stat`, `rule` or `hook` |
 | `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `enemy_chance`, `enemy_share` (share of hexes that should hold an enemy), `pickup_chance`, `modifier_chance`, `modifiers` (weights) |
-| `data/threat.json` | a breakpoint | `at`, `effects[]` |
+| `data/threat.json` | a breakpoint | `at`, `every`, `name`, `icon`, `text`, `effects[{op, amount}]` (`level`, `elite`, `enemies`, `modifiers`) |
 | `art/art.json` | a code-art painter row | `id`, `painter`, `palette`, `params`, optional `file` override |
 
 ```json
@@ -251,7 +315,15 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `incoming_visible` | when to show the hex about to slide in | `on_preview` |
 | `effect_ms` | pause after each effect that hurts or destroys | 220 |
 | `dev_paint` | dev panel: inspecting a hex paints this modifier | `off` |
-| `enemy_level_every` | threat per extra enemy level | 4 |
+| `drop_rate`, `xp_rate` | multiply every drop chance and all experience | 1, 1 |
+| `rare_chance`, `rare_per_level`, `two_affix_chance` | how good a find is | 0.12, 0.02, 0.4 |
+| `bag_size` | cells across and down | 4, 3 |
+| `perk_flower`, `perk_path_lean` | flower size after each reroll; pull towards started paths | 7, 5, 3, 1; 2 |
+| `elite_bonus` | extra share of every stat for elites | 0.5 |
+| `loadout_slots`, `stash_size` | items to bring; items kept | 2, 20 |
+| `threat_per_power`, `start_threat_max` | how far strong gear starts you | 0.5, 10 |
+| `ancestral_returns` | ancestral gear can't be lost, and is never offered again | on |
+| `reaper_items`, `reaper_gold` | items offered; percent of gold offered | 3; 25 to 50 |
 | `long_press_ms` | how long to hold to inspect | 400 |
 | `match_shape`, `match_min` | what counts as a match, and how many hexes it takes | `trio`, 3 |
 | `match_scope` | `modifier`, or `terrain_too` | `modifier` |
@@ -273,9 +345,15 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 
 ```mermaid
 flowchart LR
-  T[Title] --> L[Loadout / Stash] --> P[Run] --> D[Death: summary + keep 1] --> L
-  P --> S[Pause / Settings]
+  T[Title] --> L[Next run + stash] --> P[Run] --> D[Summary] --> R[Reaper] --> L
+  T --> P
+  P --> S[Menu: pause, sound, abandon]
+  S --> D
 ```
+
+- With an empty stash the title goes straight into a run. Abandoning a run skips the reaper.
+- **Back** (Esc, the browser's or phone's back button): opens or closes the menu during a run, goes one screen back elsewhere, and leaves the page only from the title.
+- The HTML **Quit** link shows on the title, and during a run on desktop-sized screens only; the menu has it too.
 
 Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board (about 420 px tall) → event strip (last log line, tap to expand) → action bar (skills, from the MVP) → bottom sheets (Inventory, Stash, Log). Desktop landscape: the same nodes re-anchored into left/right panels, as in the mockups.
 
@@ -311,9 +389,9 @@ Milestones: `F · Foundation` → `S0 Movement` → `S1 Collision` → `S2 Modif
 
 ### Equipment and death
 - Found items are magic (blue, up to 1 prefix and 1 suffix) or rare (yellow, more; at most 2 of each). Shrines and travelling enchanters add enchantments. A very small grid stash during a run.
-- **The reaper:** on death, a grim reaper stands over the body on black and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items that aren't ancestral yet. Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
+- **The reaper:** on death, a grim reaper stands over the body on black, silent, its hood empty, its cloak stirring, and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items that aren't ancestral yet. **If you wore anything bought at the smith, at least one bought item is among them** (items marked `bought`). Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
   - No gear or no gold: that choice isn't offered. A small list at bottom right shows what is already ancestral.
-  - Every choice needs confirming; taking nothing needs it twice ("the reaper thinks you're an idiot"). With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
+  - Every choice needs confirming; taking nothing needs it twice. With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
 
 ### Town and lineage ("Rogue Legacy meets Darkest Dungeon meets Halls of Torment")
 - **Between runs:** a large, upgradeable stash with tabs; sell gear; a **smith** sells cheap plain gear that only becomes ancestral if chosen after a run; an **enchanter's lab** disenchants gear to learn its enchantment and gain **ether**, then enchants ancestral items with free slots for gold and ether.
