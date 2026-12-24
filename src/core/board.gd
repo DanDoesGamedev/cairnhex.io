@@ -21,8 +21,11 @@ static func generate(board_radius: int, ctx: Dictionary) -> Board:
 	b.hero = Stats.new_unit("hero", ctx.data.heroes.bladebound)
 	b.hero.kills = 0
 	b.hero.gold = 0
-	for h in Hex.all_in_radius(board_radius):
+	b.hero.merge({"matches": 0, "combo": 0, "best_combo": 0, "match_turn": 0})
+	var all := Hex.all_in_radius(board_radius)
+	for h in all:
 		b.cells[h] = b.new_cell("floor") if h == Vector2i.ZERO else HexGen.make_cell(b, h, ctx)
+	Matches.break_up(b, all, ctx)
 	HexGen.roll_incoming(b, ctx)
 	return b
 

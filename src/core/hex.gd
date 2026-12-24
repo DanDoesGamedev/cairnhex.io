@@ -144,3 +144,15 @@ static func dir_from_vector(v: Vector2, directions: int, steps: Vector2i, pointy
 		return nearest_dir(v, pointy)
 	var cardinal := Vector2i(int(signf(v.x)), 0) if absf(v.x) >= absf(v.y) else Vector2i(0, int(signf(v.y)))
 	return dir_from_cardinal(cardinal, steps, pointy)
+
+
+# The outer edges of a group of hexes, as pairs of points: every side not shared by two of them.
+static func outline(cells: Array[Vector2i], size: float, pointy := true) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var ring := corners(size, pointy)
+	for h in cells:
+		var at := to_pixel(h, size, pointy)
+		for dir in 6:
+			if not neighbor(h, dir) in cells:
+				out.append(PackedVector2Array([at + ring[(6 - dir) % 6], at + ring[(7 - dir) % 6]]))
+	return out

@@ -6,6 +6,7 @@ signal tunable_changed(key: String, new_board: bool)
 signal action_pressed(action: String)
 
 const MAX_LINES := 10
+const FINE := ["camera_follow", "match_size_bonus", "combo_step", "modifier_rate", "anim_speed"] # nudged by 0.1
 
 var layout: Layout
 var _readout := Label.new()
@@ -108,8 +109,11 @@ func _row(row: Dictionary) -> Control:
 			label.text = row.label
 			label.custom_minimum_size.x = 84
 			box.add_child(label)
+			var choices := HFlowContainer.new() # wraps on narrow phones
+			choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			box.add_child(choices)
 			for option: Variant in row.options:
-				var b := _button(_text(option))
+				var b := _button(row.get("names", {}).get(_text(option), _text(option)))
 				b.toggle_mode = true
 				b.set_meta("key", row.key)
 				b.set_meta("value", option)
@@ -118,7 +122,7 @@ func _row(row: Dictionary) -> Control:
 					refresh()
 					tunable_changed.emit(row.key, row.get("new_board", false)))
 				_toggles.append(b)
-				box.add_child(b)
+				choices.add_child(b)
 		"action":
 			var b := _button(row.label)
 			b.pressed.connect(func() -> void: action_pressed.emit(row.action))
@@ -145,7 +149,7 @@ func _nudge(move: int, change: int) -> void:
 	var key: String = _nudge_keys[_nudge_at]
 	var value: float = Data.tunables[key]
 	if change != 0:
-		var step := 0.1 if key == "camera_follow" else maxf(1.0, roundf(value / 10.0))
+		var step := 0.1 if key in FINE else maxf(1.0, roundf(value / 10.0))
 		Data.tunables[key] = maxf(0.0, snappedf(value + step * change, 0.1))
 		refresh()
 		tunable_changed.emit(key, key == "board_radius")

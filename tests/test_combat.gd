@@ -393,20 +393,19 @@ func test_random_runs_stay_playable() -> String:
 			b.hero.hp = 20
 			var before := b.snapshot()
 			var ev := Turn.resolve(b, pick.randi() % 6, c)
-			var fresh := {}
+			var had := 0
 			for e in ev:
 				if e.type == "spawn":
-					fresh[e.uid] = true
+					had += int(not e.occupant.is_empty())
 					if e.occupant.get("kind") == "enemy" and Hex.distance(e.at, b.hero_at) <= 1:
 						return "seed %d turn %d: %s appeared beside the hero" % [seed_value, n, e.occupant.id]
-			var had := 0
 			for h: Vector2i in before.cells:
 				had += int(not before.cells[h].occupant.is_empty())
 			var gone := Fixture.count(ev, "kill") + Fixture.count(ev, "shatter") + Fixture.count(ev, "pickup") - Fixture.count(ev, "drop")
 			var now := 0
 			for h in b.cells:
 				var cell := b.cells[h]
-				now += int(not cell.occupant.is_empty() and not fresh.has(cell.uid))
+				now += int(not cell.occupant.is_empty())
 				if not cell.occupant.is_empty() and cell.blocks(c.data):
 					return "seed %d turn %d: something is inside a mountain" % [seed_value, n]
 			if now != had - gone:

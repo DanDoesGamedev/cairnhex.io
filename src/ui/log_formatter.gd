@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge"]
+const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge", "flatten"]
 
 
 # "" when nothing worth telling happened.
@@ -47,6 +47,9 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 			"kill":
 				if e.cause != "hero":
 					key = {"shot": "kill_shot", "hole": "kill_hole"}.get(e.cause, "kill_other")
+			"match":
+				if e.combo > 1:
+					key = "match_combo"
 			"fuse":
 				if e.left == 0: # the blast says it
 					continue
@@ -64,6 +67,8 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 		var words := e.duplicate()
 		if e.has("enemy"):
 			words.enemy = data.enemies[e.enemy].name
+		if e.type == "match":
+			words.name = data["terrain" if e.terrain else "modifiers"][e.id].name
 		if e.has("cause"):
 			words.cause = cause(e.cause, data)
 		if e.has("pickup"):

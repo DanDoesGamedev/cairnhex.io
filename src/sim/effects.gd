@@ -13,8 +13,8 @@ const OPS := {
 	"destroy": [], # leaves a hole; whatever stood there is lost
 }
 # When a modifier acts. enter: the hero steps on. under: it slides under an enemy or item. bump: the
-# hero bumps it or whoever stands on it. turn_end: every turn. Stage 3 adds match.
-const MOMENTS := ["enter", "under", "bump", "turn_end"]
+# hero bumps it or whoever stands on it. turn_end: every turn. match: it is part of one (Matches).
+const MOMENTS := ["enter", "under", "bump", "turn_end", "match"]
 
 
 # Runs the modifier on a hex, if it has something to do now. `hero_here`: the hero is the one on it.
@@ -47,7 +47,7 @@ static func run(effect: Dictionary, board: Board, at: Vector2i, cause: String, c
 			for dir in 6:
 				harm(board, Hex.neighbor(at, dir), int(effect.amount), cause, ctx, ev)
 		"bolt":
-			_bolt(effect, board, at, cause, ctx, ev)
+			_bolt([at], int(effect.jumps) + 1, effect.amount, effect.reach, {}, board, cause, ctx, ev)
 		"gold":
 			var amount: int = ctx.rng.stream("gold").randi_range(int(effect.amount[0]), int(effect.amount[1]))
 			board.hero.gold += amount
@@ -56,6 +56,46 @@ static func run(effect: Dictionary, board: Board, at: Vector2i, cause: String, c
 			paint(board, at, effect.modifier, ev)
 		"destroy":
 			destroy(board, at, cause, ctx, ev)
+
+
+# The same ops for a whole matched group, with every number multiplied by `scale`:
+# condition: every enemy on or next to it. damage: everything on or next to it, the hero too.
+# bolt: every enemy on it, then `jumps` more. gold: `amount` per hex. The rest: once per hex.
+static func run_match(effect: Dictionary, board: Board, cells: Array[Vector2i], cause: String, scale: float, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+	match String(effect.op):
+		"condition":
+			for at in _around(cells, board):
+				if board.cells[at].has_enemy():
+					afflict(board, at, effect.condition, roundi(effect.turns * scale), ctx, ev)
+		"damage":
+			for at in _around(cells, board):
+				harm(board, at, roundi(effect.amount * scale), cause, ctx, ev)
+		"bolt":
+			var struck := {}
+			for at in cells:
+				if board.cells[at].has_enemy():
+					_zap(at, at, roundi(effect.amount * scale), struck, board, cause, ctx, ev)
+			_bolt(cells, int(effect.jumps), roundi(effect.amount * scale), effect.reach, struck, board, cause, ctx, ev)
+		"gold":
+			var amount := 0
+			for at in cells:
+				amount += ctx.rng.stream("gold").randi_range(int(effect.amount[0]), int(effect.amount[1]))
+			amount = roundi(amount * scale)
+			board.hero.gold += amount
+			ev.append({"type": "gold", "uid": board.cells[cells[0]].uid, "at": cells[0], "amount": amount})
+		_:
+			for at in cells:
+				run(effect, board, at, cause, ctx, ev, at == board.hero_at)
+
+
+static func _around(cells: Array[Vector2i], board: Board) -> Array[Vector2i]:
+	var out := cells.duplicate()
+	for at in cells:
+		for dir in 6:
+			var next := Hex.neighbor(at, dir)
+			if board.cells.has(next) and not next in out:
+				out.append(next)
+	return out
 
 
 static func afflict(board: Board, at: Vector2i, id: String, turns: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
@@ -193,19 +233,25 @@ static func _conditions(board: Board, at: Vector2i, ctx: Dictionary, ev: Array[D
 		ev.append({"type": "regen", "uid": -1 if hero else board.cells[at].uid, "amount": healed, "hp": unit.hp})
 
 
-# Strikes the nearest enemy, the one on the hex first, then jumps on from there.
-static func _bolt(effect: Dictionary, board: Board, at: Vector2i, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
-	var from := at
-	var struck := {}
-	for jump in int(effect.jumps) + 1:
+# Strikes the enemy nearest to any of `from`, then the one nearest to that, `count` in all.
+static func _bolt(from: Array[Vector2i], count: int, amount: int, reach: int, struck: Dictionary, board: Board, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+	for i in count:
 		var best := Vector2i.MAX
+		var source := Vector2i.MAX
 		for h in Hex.all_in_radius(board.radius):
-			if board.cells[h].has_enemy() and not struck.has(h) and Hex.distance(from, h) <= effect.reach:
-				if best == Vector2i.MAX or Hex.distance(from, h) < Hex.distance(from, best):
+			if not board.cells[h].has_enemy() or struck.has(h):
+				continue
+			for start in from:
+				if Hex.distance(start, h) <= reach and (best == Vector2i.MAX or Hex.distance(start, h) < Hex.distance(source, best)):
 					best = h
+					source = start
 		if best == Vector2i.MAX:
 			return
-		struck[best] = true
-		ev.append({"type": "bolt", "at": from, "to": best})
-		harm(board, best, int(effect.amount), cause, ctx, ev)
-		from = best
+		_zap(source, best, amount, struck, board, cause, ctx, ev)
+		from = [best]
+
+
+static func _zap(from: Vector2i, to: Vector2i, amount: int, struck: Dictionary, board: Board, cause: String, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+	struck[to] = true
+	ev.append({"type": "bolt", "at": from, "to": to})
+	harm(board, to, amount, cause, ctx, ev)

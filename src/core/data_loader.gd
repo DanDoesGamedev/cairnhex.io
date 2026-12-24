@@ -80,12 +80,15 @@ func _check_links() -> void:
 	for stem: String in ["heroes", "enemies"]:
 		for row: Dictionary in tables[stem].values():
 			_check_unit(stem, row)
-	for row: Dictionary in tables.modifiers.values():
-		for rule: Dictionary in row.rules:
-			for moment: String in rule.on:
-				if not moment in Effects.MOMENTS:
-					errors.append("modifiers.json (%s): \"on\" must be one of %s" % [row.id, ", ".join(Effects.MOMENTS)])
-			_check_effects("modifiers", row.id, rule.effects)
+	for stem: String in ["modifiers", "terrain"]:
+		for row: Dictionary in tables[stem].values():
+			for rule: Dictionary in row.get("rules", []):
+				for moment: String in rule.on:
+					if not moment in Effects.MOMENTS:
+						errors.append("%s.json (%s): \"on\" must be one of %s" % [stem, row.id, ", ".join(Effects.MOMENTS)])
+				_check_effects(stem, row.id, rule.effects)
+	if not tables.tunables.get("match_shape") in Matches.SHAPES:
+		errors.append("tunables.json: match_shape must be one of %s" % ", ".join(Matches.SHAPES))
 	for row: Dictionary in tables.abilities.values():
 		_check_effects("abilities", row.id, row.effects)
 	for row: Dictionary in tables.weapons.values():

@@ -149,7 +149,9 @@ func _fit() -> void:
 	if not visible or not has_meta("area"):
 		return
 	var area: Rect2 = get_meta("area")
-	_text.custom_minimum_size.x = area.size.x - (230.0 if docked else 30.0)
+	var beside: float = 300.0 if _info.stats.is_empty() else 230.0 # at the top, it keeps clear of the buttons
+	_text.custom_minimum_size.x = area.size.x - (beside if docked else 30.0)
+	_text.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	_panel.size = Vector2(area.size.x, area.size.y if docked else 0.0)
 	if not docked:
 		await get_tree().process_frame # wrapped rows only know their height once laid out

@@ -17,7 +17,7 @@ static func cell(c: Cell, data: Dictionary) -> Dictionary:
 	var ground: Dictionary = data.terrain[c.terrain]
 	if c.modifier != "":
 		var mod: Dictionary = data.modifiers[c.modifier]
-		return {"title": mod.name, "sub": ground.name, "text": "%s %s" % [mod.text, mod.detail], "stats": [], "tags": []}
+		return {"title": mod.name, "sub": ground.name, "text": "%s %s" % [mod.text, modifier_detail(mod, data)], "stats": [], "tags": []}
 	return {"title": ground.name, "sub": s.terrain, "text": ground.text, "stats": [], "tags": []}
 
 
@@ -26,7 +26,15 @@ static func ground_tags(c: Cell, data: Dictionary) -> Array[Dictionary]:
 	if c.modifier == "":
 		return []
 	var mod: Dictionary = data.modifiers[c.modifier]
-	return [{"icon": mod.id, "title": mod.name, "value": mod.name, "text": mod.text, "detail": mod.detail, "color": mod.id}]
+	return [{"icon": mod.id, "title": mod.name, "value": mod.name, "text": mod.text, "detail": modifier_detail(mod, data), "color": mod.id}]
+
+
+# What it does, then what a match of it does under the current match rule.
+static func modifier_detail(mod: Dictionary, data: Dictionary) -> String:
+	if not mod.has("match"):
+		return mod.detail
+	var shape: String = data.strings.match_shapes[data.tunables.match_shape].format({"n": int(data.tunables.match_min)})
+	return mod.detail + " " + data.strings.match_rule.format({"shape": shape, "effect": mod.match})
 
 
 static func gold(hero: Dictionary, data: Dictionary) -> Dictionary:

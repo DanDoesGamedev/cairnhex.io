@@ -21,7 +21,7 @@ static func make_cell(board: Board, at: Vector2i, ctx: Dictionary, hero_at := bo
 	var cell := board.new_cell(_pick(table.weights, ctx.rng.stream("spawn")))
 	var near: bool = Hex.distance(at, hero_at) <= ctx.tunables.safe_spawn_radius
 	var mods: RandomNumberGenerator = ctx.rng.stream("modifier")
-	if mods.randf() < table.modifier_chance:
+	if mods.randf() < table.modifier_chance * ctx.tunables.modifier_rate:
 		var id := _pick(table.modifiers, mods)
 		if not near and not cell.blocks(ctx.data):
 			cell.modifier = id
@@ -34,6 +34,19 @@ static func make_cell(board: Board, at: Vector2i, ctx: Dictionary, hero_at := bo
 	if cell.has_enemy():
 		cell.occupant.acted = board.turn # it waits a turn
 	return cell
+
+
+# A new modifier for a hex whose old one was used up in a match, or "". Never next to the hero, nor
+# under anyone, just like hexes that slide in.
+static func regrow(board: Board, at: Vector2i, ctx: Dictionary) -> String:
+	var table := _table(ctx.data.spawn, board.threat)
+	var mods: RandomNumberGenerator = ctx.rng.stream("modifier")
+	if mods.randf() >= table.modifier_chance * ctx.tunables.modifier_rate:
+		return ""
+	var id := _pick(table.modifiers, mods)
+	var cell := board.cells[at]
+	var free: bool = cell.occupant.is_empty() and not cell.blocks(ctx.data) and cell.terrain != "hole"
+	return id if free and Hex.distance(at, board.hero_at) > ctx.tunables.safe_spawn_radius else ""
 
 
 # Base chance for the current threat, scaled by terrain, difficulty and how crowded the board is.

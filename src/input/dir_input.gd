@@ -8,6 +8,7 @@ signal direction_chosen(dir: int)
 signal inspected(at: Vector2) # a point over the board
 signal preview_changed(dir: int) # -1: nothing to preview
 signal dev_toggled
+signal tapped_hero
 
 # Letter keys as laid out on the keyboard: QWE over ASD mirrors the six hexes around the hero.
 const LETTERS_6 := {
@@ -137,6 +138,8 @@ func _point(at: Vector2) -> int:
 func _tap(at: Vector2) -> void:
 	if view.hex_at(at) != board.hero_at:
 		_choose(_towards(at))
+	else:
+		tapped_hero.emit()
 
 
 func _towards(at: Vector2) -> int:
