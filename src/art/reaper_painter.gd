@@ -7,11 +7,10 @@ extends RefCounted
 const EYES := [Vector2(0.14, 0.25), Vector2(0.86, 0.26), Vector2(0.33, 0.8), Vector2(0.68, 0.79), Vector2(0.5, 0.22), Vector2(0.13, 0.76), Vector2(0.88, 0.75)]
 
 
-# What stands still behind the cloak: a cold mist and the scythe. On `foot`, `s` tall.
+# What stands still behind the cloak: the scythe. On `foot`, `s` tall.
 static func behind(ci: CanvasItem, foot: Vector2, s: float, row: Dictionary) -> void:
 	var b := TriBatch.new()
 	var t := Transform2D(0.0, Vector2(s, s), 0.0, foot)
-	b.ellipse(t * Vector2(0, -0.5), Vector2(0.46, 0.6) * s, Color(Color(row.palette.mist), 0.0), Color(row.palette.mist), 48)
 	_scythe(b, t, s, row.palette)
 	b.draw(ci)
 

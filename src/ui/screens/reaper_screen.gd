@@ -10,6 +10,7 @@ var _cloak := Control.new()
 var _blanket := Control.new()
 var _life := Control.new() # redrawn as it moves; the rest is drawn once, and a shader stirs the cloak
 var _draught := ShaderMaterial.new()
+var _fog := ShaderMaterial.new()
 var _hands := Control.new()
 var _things := Control.new()
 var _words := VBoxContainer.new()
@@ -21,10 +22,10 @@ var _calm := UrlFlags.prefers_reduced_motion()
 
 func _init() -> void:
 	super(1.0)
-	_shade.color = Color.BLACK
 	_stage.custom_minimum_size.y = 300
 	_stage.size_flags_vertical = SIZE_EXPAND_FILL
 	var row: Dictionary = Data.art.rows.reaper
+	_fill_with_fog(row)
 	_stage.draw.connect(func() -> void: ReaperPainter.behind(_stage, _foot_at(), _tall(), row))
 	_cloak.draw.connect(func() -> void: ReaperPainter.figure(_cloak, _foot_at(), _tall(), row))
 	_blanket.draw.connect(func() -> void: ReaperPainter.blanket(_blanket, _rug(), row))
@@ -44,11 +45,24 @@ func _init() -> void:
 	box.add_child(_foot)
 
 
+func _fill_with_fog(row: Dictionary) -> void:
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.016
+	_fog.shader = preload("res://src/art/fog.gdshader")
+	_fog.set_shader_parameter("noise", ImageTexture.create_from_image(noise.get_seamless_image(128, 128)))
+	_fog.set_shader_parameter("smoke", Color(row.palette.smoke))
+	_fog.set_shader_parameter("smoke_light", Color(row.palette.smoke_light))
+	_fog.set_shader_parameter("grain", row.params.fog_grain)
+	_fog.set_shader_parameter("speed", row.params.fog_speed)
+	_shade.material = _fog
+
+
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and not _calm:
 		_clock += delta
 		_life.queue_redraw()
 		_draught.set_shader_parameter("clock", _clock)
+		_fog.set_shader_parameter("clock", _clock)
 		if _spark:
 			_spark.queue_redraw()
 
@@ -69,6 +83,11 @@ func open(params: Dictionary) -> void:
 		pile.pressed.connect(_pick.bind("gold"))
 		_things.add_child(pile)
 	_show()
+	_lay_out()
+
+
+func place() -> void:
+	super()
 	_lay_out()
 
 
@@ -188,6 +207,11 @@ func _lay_out() -> void:
 		thing.position = Vector2(rug.get_center().x + (i - (n - 1) / 2.0) * step - 36, rug.get_center().y - 36)
 	_draught.set_shader_parameter("top", _foot_at().y - _tall())
 	_draught.set_shader_parameter("tall", _tall())
+	_fog.set_shader_parameter("tall", _tall())
+	_fog.set_shader_parameter("rect_size", _shade.size)
+	var to_page := _shade.get_global_transform().affine_inverse() * _stage.get_global_transform()
+	_fog.set_shader_parameter("foot_at", to_page * _foot_at())
+	_fog.set_shader_parameter("words_at", (to_page * _stage.size).y)
 	for layer: Control in [_stage, _cloak, _blanket, _life, _hands]:
 		layer.queue_redraw()
 

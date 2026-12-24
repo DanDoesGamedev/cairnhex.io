@@ -108,3 +108,6 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | Muted palette, and modifiers as ground motifs with slow movement instead of icons | Dan: Diablo 2 colours, dark supernatural horror. Each motif has its own shape, so colour is still not the only clue. Reduced motion stops the movement | Modifier icons and glowing rims |
 | 2026-12-24 | The hero is drawn in what they wear; an empty slot shows a base outfit | Dan | |
 | 2026-12-24 | v0.5 | Dan asked for all of it to be merged, after being asked about v0.5 | |
+| 2026-12-24 | The UI is minimalist: a design principle, in `design.md`. Hidden information must be reachable by touch | Dan | |
+| 2026-12-24 | The title has no how-to line before the first run. After it, the record (deepest threat, runs) still shows | Dan: remove the line about matching. The strip under the board still says how to step and inspect; the tutorial (MVP) will teach matching | "Swipe or tap to step. Match three hexes of a kind." |
+| 2026-12-24 | The reaper stands in slow, muted smoke: a shader over one small noise texture. It thins behind the words, and reduced motion holds it still | Dan: foggy, smoky | The plain black background in #50 |

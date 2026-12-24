@@ -70,8 +70,7 @@
   "title": {
     "play": "Enter the dungeon",
     "stash": "Stash",
-    "best": "Deepest: threat {best_threat}  ·  Runs: {runs}",
-    "first": "Swipe or tap to step. Match three hexes of a kind."
+    "best": "Deepest: threat {best_threat}  ·  Runs: {runs}"
   },
   "hub": {
     "title": "Next run",
