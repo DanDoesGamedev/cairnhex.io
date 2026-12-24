@@ -112,6 +112,11 @@
     "worn": "What you wore",
     "next": "Continue"
   },
+  "stash_sheet": {
+    "title": "Ancestral items",
+    "hint": "Tap an item to see what it does.",
+    "close": "Close"
+  },
   "reaper": {
     "title": "Take one thing",
     "empty": "The blanket is empty.",
@@ -124,7 +129,7 @@
     "nothing_very": "All of it will be lost. Really nothing?",
     "nothing_yes": "Take nothing",
     "leave": "Move on",
-    "yours": "Already ancestral: {n}",
+    "yours": "Ancestral items retained: {n}",
     "full": "Your stash is full. Give something up for it?",
     "full_keep": "Keep the stash as it is",
     "swap": "Give this up"

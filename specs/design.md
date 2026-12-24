@@ -392,7 +392,7 @@ Milestones: `F · Foundation` → `S0 Movement` → `S1 Collision` → `S2 Modif
 ### Equipment and death
 - Found items are magic (blue, up to 1 prefix and 1 suffix) or rare (yellow, more; at most 2 of each). Shrines and travelling enchanters add enchantments. A very small grid stash during a run.
 - **The reaper:** on death, a grim reaper stands over the body in drifting smoke, silent, its hood empty, its cloak stirring, and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items that aren't ancestral yet. **If you wore anything bought at the smith, at least one bought item is among them** (items marked `bought`). Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
-  - No gear or no gold: that choice isn't offered. A small list at bottom right shows what is already ancestral.
+  - No gear or no gold: that choice isn't offered. A button with the count opens a grid of the ancestral items retained; tap one for its card. It is hidden while there are none.
   - Every choice needs confirming; taking nothing needs it twice. With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
 
 ### Town and lineage ("Rogue Legacy meets Darkest Dungeon meets Halls of Torment")
