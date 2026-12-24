@@ -182,6 +182,6 @@ func _draw_portrait() -> void:
 	var art: Dictionary = rows[tables.heroes[_board.hero.id].art if c == null else tables["enemies" if c.has_enemy() else "pickups"][c.occupant.id].art]
 	TokenPainter.draw_ring(_portrait, 32, art)
 	if c == null:
-		TokenPainter.draw_hero(_portrait, 32, art)
+		TokenPainter.draw_hero(_portrait, 32, art, _board.hero.worn)
 	else:
 		TokenPainter.draw_figure(_portrait, 32, art, Hex.to_pixel(Hex.DIRS[c.occupant.get("dir", 0)], 1.0, Data.tunables.hex_orientation == "pointy").angle())

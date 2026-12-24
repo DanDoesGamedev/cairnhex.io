@@ -4,6 +4,18 @@ extends RefCounted
 
 const VARIANTS := 8 # different doodle layouts per terrain; picked by cell uid, so a hex keeps its look
 const FACE := 0.86
+# Where the modifiers' motifs sit, in hex sizes. Spread out, so a token never hides all of one.
+const POOLS: Array[Vector2] = [Vector2(-0.34, 0.3), Vector2(0.36, 0.16), Vector2(-0.12, -0.42), Vector2(0.14, 0.52)]
+const COINS: Array[Vector2] = [Vector2(-0.4, 0.24), Vector2(-0.24, 0.36), Vector2(0.38, 0.3), Vector2(0.3, -0.36), Vector2(-0.36, -0.28), Vector2(0.06, 0.54), Vector2(0.44, -0.08)]
+static var SPLITS: Array[PackedVector2Array] = [
+	PackedVector2Array([Vector2(-0.62, -0.1), Vector2(-0.38, 0.06), Vector2(-0.2, -0.04), Vector2(-0.02, 0.18), Vector2(0.12, 0.6)]),
+	PackedVector2Array([Vector2(0.58, 0.24), Vector2(0.34, 0.12), Vector2(0.16, 0.26), Vector2(-0.02, 0.18)]),
+	PackedVector2Array([Vector2(0.24, -0.6), Vector2(0.12, -0.34), Vector2(-0.12, -0.26), Vector2(-0.2, -0.04)])]
+static var BRANCHES: Array[PackedVector2Array] = [
+	PackedVector2Array([Vector2(-0.3, -0.56), Vector2(-0.16, -0.3), Vector2(-0.28, -0.08), Vector2(-0.04, 0.12), Vector2(-0.12, 0.34), Vector2(0.06, 0.62)]),
+	PackedVector2Array([Vector2(-0.16, -0.3), Vector2(0.1, -0.36), Vector2(0.22, -0.18), Vector2(0.54, -0.24)]),
+	PackedVector2Array([Vector2(-0.04, 0.12), Vector2(0.2, 0.08), Vector2(0.32, 0.3), Vector2(0.52, 0.28)]),
+	PackedVector2Array([Vector2(-0.28, -0.08), Vector2(-0.46, 0.06), Vector2(-0.6, 0.02)])]
 
 static var _cache := {}
 
@@ -28,23 +40,88 @@ static func draw_cracks(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
-# A darker face, a glowing rim in the modifier's colour and its icon. The rim still shows when
-# someone stands on the hex, and every icon has its own shape, so colour is never the only clue.
+# A modifier marks the ground instead of labelling it: a thin rim in its colour and a motif of its own
+# (params.motif), so colour is never the only clue. `stir` adds the movement. Small hexes get more contrast.
 static func draw_modifier(ci: CanvasItem, size: float, row: Dictionary, pointy: bool) -> void:
 	var key: Array = [row.id, size, pointy]
 	if not _cache.has(key):
 		var b := TriBatch.new()
 		var color := Color(row.palette.color)
-		b.poly(Hex.corners(size * FACE, pointy), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.3))
-		b.poly(Hex.corners(size * FACE, pointy), Color(color, 0.3), Color(color, 0.04))
-		var rim := Hex.corners(size * 0.87, pointy)
-		b.polyline(rim, size * 0.24, Color(color, 0.12), true)
-		b.polyline(rim, size * 0.14, Color(color, 0.35), true)
-		b.polyline(rim, maxf(2.0, size * 0.07), color, true)
-		Icon.paint(b, row.params.icon, Vector2(0, size * 0.02), size * 0.98, Color(0, 0, 0, 0.7))
-		Icon.paint(b, row.params.icon, Vector2.ZERO, size * 0.86, color)
+		var bold := 1.0 if size > 26.0 else 1.5
+		b.poly(Hex.corners(size * FACE, pointy), Color(color.darkened(0.55), 0.55), Color(0, 0, 0, 0.3))
+		var rim := Hex.corners(size * 0.86, pointy)
+		b.polyline(rim, size * 0.13, Color(color, 0.12 * bold), true)
+		b.polyline(rim, maxf(1.6, size * 0.04), Color(color, 0.6 * bold), true)
+		_motif(b, size, String(row.params.motif), color)
 		_cache[key] = b
 	_cache[key].draw(ci)
+
+
+static func _motif(b: TriBatch, size: float, motif: String, color: Color) -> void:
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	var pits := Color(0, 0, 0, 0.6)
+	match motif:
+		"rot": # stagnant pools
+			for i in POOLS.size():
+				var r := Vector2(0.23, 0.13) * (1.0 - i * 0.14) * size
+				b.ellipse(t * POOLS[i], r * 1.18, pits, pits, 14)
+				b.ellipse(t * POOLS[i], r, Color(color.darkened(0.25), 0.8), Color(color.darkened(0.6), 0.9), 14)
+		"embers", "cracks": # splits in the ground, hot or cold
+			var hot := motif == "embers"
+			for split in SPLITS:
+				b.polyline(t * split, size * 0.115, pits)
+				b.polyline(t * split, size * (0.045 if hot else 0.03), Color(color, 0.85) if hot else Color(color, 0.5))
+			if not hot: # and loose chips
+				for at: Vector2 in [Vector2(-0.4, 0.3), Vector2(0.42, -0.26), Vector2(0.1, 0.52), Vector2(-0.3, -0.42)]:
+					b.poly(t * PackedVector2Array([at + Vector2(-0.07, 0.03), at + Vector2(-0.01, -0.06), at + Vector2(0.08, 0.02)]), Color(color, 0.8))
+		"arcs": # a burn, branching like lightning
+			for branch in BRANCHES:
+				b.polyline(t * branch, size * 0.08, pits)
+				b.polyline(t * branch, size * 0.028, Color(color, 0.75))
+		"coins": # half buried
+			for at in COINS:
+				b.ellipse(t * at, Vector2(0.115, 0.08) * size, pits, pits, 12)
+				b.ellipse(t * (at + Vector2(0, -0.012)), Vector2(0.085, 0.052) * size, Color(color.darkened(0.3), 0.95), Color(color, 0.95), 12)
+
+
+# What moves on a modifier, faint and slow. `seed` keeps neighbours out of step.
+static func stir(ci: CanvasItem, size: float, row: Dictionary, clock: float, seed: int) -> void:
+	var b := TriBatch.new()
+	var color := Color(row.palette.color)
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	var late := clock + (seed % 17) * 0.73
+	match String(row.params.motif):
+		"rot": # bubbles swell and burst
+			for i in POOLS.size():
+				var age := fposmod(late * 0.4 + i * 0.37, 1.0)
+				var r := size * 0.055 * sqrt(age)
+				b.ellipse(t * (POOLS[i] + Vector2(0.07 * sin(i * 4.0 + floorf(late * 0.4 + i * 0.37)), -0.03 * age)), Vector2(r, r), Color(color.lightened(0.15), 0.8 * (1.0 - smoothstep(0.85, 1.0, age))), Color(color.darkened(0.3), 0.3), 10)
+		"embers": # the splits breathe, and sparks rise
+			var breath := 0.5 + 0.5 * sin(late * 1.7)
+			for split in SPLITS:
+				b.polyline(t * split, size * 0.035, Color(color.lightened(0.25), 0.55 * breath))
+			for i in 3:
+				var age := fposmod(late * 0.35 + i * 0.41, 1.0)
+				var at := SPLITS[i % SPLITS.size()][1] + Vector2(0.05 * sin(late * 2.0 + i), -0.5 * age)
+				b.ellipse(t * at, Vector2.ONE * size * 0.028, Color(color.lightened(0.2), sin(age * PI) * 0.9), Color(color.lightened(0.3), sin(age * PI) * 0.9), 6)
+		"arcs": # a flicker along one branch now and then
+			var beat := fposmod(late, 2.6)
+			if beat < 0.34 and fposmod(beat, 0.13) < 0.09:
+				var branch := BRANCHES[int(late / 2.6) % BRANCHES.size()]
+				b.polyline(t * branch, size * 0.1, Color(color, 0.25))
+				b.polyline(t * branch, size * 0.03, color.lightened(0.45))
+		"cracks": # grit shifts and settles
+			for i in 3:
+				var age := fposmod(late * 0.22 + i * 0.34, 1.0)
+				b.ellipse(t * (SPLITS[i % SPLITS.size()][1] + Vector2(0.08 * i - 0.08, 0.22 * age)), Vector2.ONE * size * 0.02, Color(color, 0.8 * sin(age * PI)), Color(color, 0.8 * sin(age * PI)), 6)
+		"coins": # one coin catches the light
+			var beat := fposmod(late, 3.2)
+			if beat < 0.8:
+				var at := t * (COINS[int(late / 3.2) % COINS.size()] + Vector2(-0.03, -0.03))
+				var glint := size * 0.13 * sin(beat / 0.8 * PI)
+				for arm: Vector2 in [Vector2(1, 0), Vector2(0, 1)]:
+					b.poly(PackedVector2Array([at - arm * glint, at + arm.orthogonal() * glint * 0.14, at + arm * glint, at - arm.orthogonal() * glint * 0.14]), color.lightened(0.55))
+	b.draw(ci)
 
 
 static func _build(size: float, row: Dictionary, variant: int, pointy: bool) -> TriBatch:

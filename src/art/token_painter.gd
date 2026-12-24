@@ -27,31 +27,92 @@ static func draw_elite(ci: CanvasItem, size: float) -> void:
 	b.draw(ci)
 
 
-static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
+# The hero in what they wear (`worn`: slot to item). An empty slot shows the base outfit: a hood, a leather
+# jerkin, wrapped boots and the class's own weapon.
+static func draw_hero(ci: CanvasItem, size: float, row: Dictionary, worn := {}) -> void:
 	var p: Dictionary = row.palette
+	var dark := Color(p.outline)
 	var b := TriBatch.new()
 	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
-	var cloak := PackedVector2Array([
-		Vector2(0.0, -0.82), Vector2(0.17, -0.66), Vector2(0.21, -0.42), Vector2(0.36, -0.22), Vector2(0.42, 0.3),
-		Vector2(0.2, 0.42), Vector2(0.06, 0.34), Vector2(-0.1, 0.44), Vector2(-0.4, 0.32),
-		Vector2(-0.35, -0.2), Vector2(-0.21, -0.42), Vector2(-0.17, -0.66)])
-	b.polyline(t * cloak, size * 0.13, Color(p.outline), true)
-	# Sword, behind the cloak's right edge.
-	b.line(t * Vector2(0.2, 0.1), t * Vector2(0.72, -0.62), size * 0.16, Color(p.outline))
-	b.line(t * Vector2(0.24, 0.05), t * Vector2(0.7, -0.59), size * 0.075, Color(p.blade).darkened(0.35))
-	b.line(t * Vector2(0.25, 0.01), t * Vector2(0.69, -0.6), size * 0.03, Color(p.blade))
+	var gear := {}
+	for slot: String in worn:
+		gear[slot] = Data.art.rows[Data.tables.items[worn[slot].base].art]
+	# The cloak behind, torn at the hem.
+	var cloak := PackedVector2Array([Vector2(0.15, -0.48), Vector2(0.31, -0.28), Vector2(0.36, 0.02), Vector2(0.42, 0.34), Vector2(0.27, 0.27), Vector2(0.14, 0.36),
+		Vector2(-0.12, 0.29), Vector2(-0.25, 0.39), Vector2(-0.42, 0.32), Vector2(-0.36, 0.0), Vector2(-0.31, -0.28), Vector2(-0.15, -0.48)])
+	b.polyline(t * cloak, size * 0.12, dark, true)
 	b.shape(t * cloak, Color(p.cloak))
-	# Lit left side, dark centre fold.
-	b.shape(t * PackedVector2Array([Vector2(0.0, -0.82), Vector2(-0.03, -0.6), Vector2(-0.12, -0.36), Vector2(-0.2, 0.36),
-		Vector2(-0.4, 0.32), Vector2(-0.35, -0.2), Vector2(-0.21, -0.42), Vector2(-0.17, -0.66)]), Color(p.cloak_light))
-	b.poly(t * PackedVector2Array([Vector2(0.0, -0.3), Vector2(0.13, 0.37), Vector2(-0.07, 0.4)]), Color(p.outline))
-	b.line(t * Vector2(-0.23, -0.24), t * Vector2(0.23, -0.24), size * 0.06, Color(p.trim))
-	b.line(t * Vector2(0.17, 0.12), t * Vector2(0.37, 0.0), size * 0.06, Color(p.trim)) # crossguard
-	# Hood opening with two eye glints.
-	b.ellipse(t * Vector2(0.01, -0.5), Vector2(0.125, 0.165) * size, Color(p.face), Color(p.face), 14)
-	for x: float in [-0.045, 0.065]:
-		b.ellipse(t * Vector2(x, -0.5), Vector2(0.026, 0.02) * size, Color(p.eyes), Color(p.eyes), 6)
+	b.shape(t * PackedVector2Array([Vector2(-0.12, 0.29), Vector2(-0.25, 0.39), Vector2(-0.42, 0.32), Vector2(-0.36, 0.0), Vector2(-0.31, -0.28), Vector2(-0.15, -0.48)]), Color(p.cloak_light))
+	# Legs and boots.
+	var boot := Color(gear.boots.palette.main if gear.has("boots") else p.leather)
+	var boot_light := Color(gear.boots.palette.light) if gear.has("boots") else boot.lightened(0.12)
+	for side: float in [-1.0, 1.0]:
+		var at := t * Transform2D(0.0, Vector2(side, 1), 0.0, Vector2.ZERO)
+		var leg := at * PackedVector2Array([Vector2(0.02, 0.05), Vector2(0.18, 0.05), Vector2(0.17, 0.3), Vector2(0.05, 0.3)])
+		var foot := at * PackedVector2Array([Vector2(0.04, 0.21), Vector2(0.18, 0.21), Vector2(0.175, 0.36), Vector2(0.26, 0.43), Vector2(0.26, 0.49), Vector2(0.04, 0.49)])
+		b.polyline(leg, size * 0.08, dark, true)
+		b.polyline(foot, size * 0.08, dark, true)
+		b.poly(leg, Color(p.cloth))
+		b.shape(foot, boot)
+		b.line(at * Vector2(0.075, 0.24), at * Vector2(0.075, 0.46), size * 0.05, boot_light)
+		b.line(at * Vector2(0.035, 0.22), at * Vector2(0.185, 0.22), size * 0.045, boot_light if gear.has("boots") else Color(p.cloth))
+	# The jerkin.
+	var jerkin := t * PackedVector2Array([Vector2(-0.2, -0.36), Vector2(0.2, -0.36), Vector2(0.18, -0.04), Vector2(0.23, 0.17), Vector2(0.0, 0.21), Vector2(-0.23, 0.17), Vector2(-0.18, -0.04)])
+	b.polyline(jerkin, size * 0.08, dark, true)
+	b.shape(jerkin, Color(p.leather))
+	b.shape(t * PackedVector2Array([Vector2(-0.2, -0.36), Vector2(-0.03, -0.36), Vector2(-0.05, 0.19), Vector2(-0.23, 0.17), Vector2(-0.18, -0.04)]), Color(p.leather).lightened(0.13))
+	b.line(t * Vector2(0.0, -0.3), t * Vector2(0.0, 0.2), size * 0.025, dark)
+	b.line(t * Vector2(-0.2, -0.01), t * Vector2(0.2, -0.01), size * 0.09, dark)
+	b.line(t * Vector2(-0.19, -0.01), t * Vector2(0.19, -0.01), size * 0.045, Color(p.trim))
+	# Arms, and the weapon between them.
+	var arms: Array[PackedVector2Array] = [t * PackedVector2Array([Vector2(-0.24, -0.29), Vector2(-0.33, -0.09), Vector2(-0.28, 0.07)]), t * PackedVector2Array([Vector2(0.24, -0.29), Vector2(0.34, -0.12), Vector2(0.38, 0.02)])]
+	for arm in arms:
+		b.polyline(arm, size * 0.19, dark)
+	for i in 2:
+		b.polyline(arms[i], size * 0.11, Color(p.cloak_light) if i == 0 else Color(p.cloak).lightened(0.06))
+	ItemPainter.held(b, t, size, gear.get("weapon", Data.art.rows[row.params.weapon]), Vector2(0.38, 0.03), -0.32, 0.92)
+	for hand: Vector2 in [arms[0][2], arms[1][2]]:
+		b.ellipse(hand, Vector2(0.085, 0.085) * size, dark, dark, 12)
+		b.ellipse(hand, Vector2(0.055, 0.055) * size, Color(p.leather), Color(p.leather).lightened(0.2), 10)
+	if gear.has("ring"):
+		b.ellipse(arms[0][2], Vector2(0.03, 0.03) * size, Color(gear.ring.palette.gem), Color(gear.ring.palette.light), 8)
+	_hero_head(b, t, size, p, gear.get("helm", {}))
+	if gear.has("amulet"):
+		b.polyline(t * PackedVector2Array([Vector2(-0.11, -0.34), Vector2(0.0, -0.21), Vector2(0.11, -0.34)]), size * 0.025, Color(gear.amulet.palette.light))
+		b.ellipse(t * Vector2(0, -0.19), Vector2(0.06, 0.065) * size, dark, dark, 10)
+		b.ellipse(t * Vector2(0, -0.19), Vector2(0.036, 0.042) * size, Color(gear.amulet.palette.gem), Color(gear.amulet.palette.gem).lightened(0.35), 8)
 	b.draw(ci)
+
+
+# A hood, a cap over a hood, or a helm with an eye slit. The face stays in shadow.
+static func _hero_head(b: TriBatch, t: Transform2D, size: float, p: Dictionary, helm: Dictionary) -> void:
+	var dark := Color(p.outline)
+	var hood := t * PackedVector2Array([Vector2(0.02, -0.86), Vector2(0.15, -0.7), Vector2(0.19, -0.5), Vector2(0.13, -0.34), Vector2(-0.13, -0.34), Vector2(-0.19, -0.5), Vector2(-0.15, -0.7)])
+	var full: bool = not helm.is_empty() and helm.params.shape == "helm"
+	if not full:
+		b.polyline(hood, size * 0.1, dark, true)
+		b.shape(hood, Color(p.cloak))
+		b.shape(t * PackedVector2Array([Vector2(0.02, -0.86), Vector2(-0.05, -0.68), Vector2(-0.12, -0.52), Vector2(-0.06, -0.34), Vector2(-0.13, -0.34), Vector2(-0.19, -0.5), Vector2(-0.15, -0.7)]), Color(p.cloak_light))
+		b.ellipse(t * Vector2(0.01, -0.52), Vector2(0.115, 0.15) * size, Color(p.face), Color(p.face), 14)
+	if not helm.is_empty():
+		var main := Color(helm.palette.main)
+		var light := Color(helm.palette.light)
+		var trim := Color(helm.palette.gem)
+		if full:
+			var steel := t * PackedVector2Array([Vector2(0, -0.86), Vector2(0.14, -0.78), Vector2(0.19, -0.6), Vector2(0.17, -0.36), Vector2(0.0, -0.29), Vector2(-0.17, -0.36), Vector2(-0.19, -0.6), Vector2(-0.14, -0.78)])
+			b.polyline(steel, size * 0.1, dark, true)
+			b.shape(steel, main)
+			b.shape(t * PackedVector2Array([Vector2(0, -0.86), Vector2(-0.03, -0.31), Vector2(-0.17, -0.36), Vector2(-0.19, -0.6), Vector2(-0.14, -0.78)]), light)
+			b.line(t * Vector2(-0.15, -0.55), t * Vector2(0.15, -0.55), size * 0.085, Color(p.face))
+			b.line(t * Vector2(0, -0.5), t * Vector2(0, -0.32), size * 0.03, trim)
+		else:
+			var dome := t * PackedVector2Array([Vector2(-0.19, -0.6), Vector2(-0.16, -0.76), Vector2(0, -0.86), Vector2(0.16, -0.76), Vector2(0.19, -0.6)])
+			b.polyline(dome, size * 0.09, dark, true)
+			b.poly(dome, main)
+			b.poly(t * PackedVector2Array([Vector2(-0.17, -0.62), Vector2(-0.14, -0.75), Vector2(-0.02, -0.83), Vector2(-0.04, -0.62)]), light)
+			b.line(t * Vector2(-0.21, -0.61), t * Vector2(0.21, -0.61), size * 0.065, trim.lightened(0.1))
+	for x: float in [-0.045, 0.065]:
+		b.ellipse(t * Vector2(x, -0.54), Vector2(0.024, 0.018) * size, Color(p.eyes), Color(p.eyes), 6)
 
 
 # Armour as riveted steel plates, on the same scale as the health bar it covers.
@@ -90,7 +151,7 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 	var b := TriBatch.new()
 	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
 	match String(row.params.shape):
-		"skeleton": _skeleton(b, t, size, p)
+		"skeleton": _skeleton(b, t, size, p, false, Data.art.rows[row.params.weapon])
 		"archer": _skeleton(b, t, size, p, true)
 		"grub": _grub(b, t, size, p)
 		"scrap": _scrap(b, t, size, p)
@@ -107,7 +168,7 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 
 
 # Thin and upright: skull, ribs, a raised blade or a bow.
-static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary, bow := false) -> void:
+static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary, bow := false, blade := {}) -> void:
 	var bones: Array[PackedVector2Array] = [
 		PackedVector2Array([Vector2(0, -0.4), Vector2(0, 0.1)]), # spine
 		PackedVector2Array([Vector2(-0.17, -0.3), Vector2(0.17, -0.3)]),
@@ -122,14 +183,12 @@ static func _skeleton(b: TriBatch, t: Transform2D, size: float, p: Dictionary, b
 	var limb := t * PackedVector2Array([Vector2(0.22, -0.84), Vector2(0.44, -0.66), Vector2(0.52, -0.34), Vector2(0.46, -0.02), Vector2(0.26, 0.18)])
 	if bow:
 		b.polyline(limb, size * 0.17, Color(p.outline))
-	else:
-		b.line(t * Vector2(0.36, -0.2), t * Vector2(0.52, -0.82), size * 0.15, Color(p.outline))
 	b.ellipse(t * Vector2(0, -0.58), Vector2(0.24, 0.25) * size, Color(p.outline), Color(p.outline), 18)
 	if bow:
 		b.line(limb[0], limb[-1], size * 0.03, Color(p.light))
 		b.polyline(limb, size * 0.085, Color(p.blade))
 	else:
-		b.line(t * Vector2(0.37, -0.24), t * Vector2(0.51, -0.79), size * 0.065, Color(p.blade))
+		ItemPainter.held(b, t, size, blade, Vector2(0.38, -0.24), -0.55, 0.85)
 	for bone in bones:
 		b.polyline(t * bone, size * 0.075, Color(p.body))
 	b.ellipse(t * Vector2(0, -0.6), Vector2(0.18, 0.17) * size, Color(p.body), Color(p.light), 18)
@@ -144,8 +203,12 @@ static func _brute(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> v
 	var body := t * PackedVector2Array([Vector2(-0.2, -0.46), Vector2(0.2, -0.46), Vector2(0.5, -0.3), Vector2(0.54, 0.02),
 		Vector2(0.36, 0.1), Vector2(0.3, 0.42), Vector2(0.06, 0.42), Vector2(0, 0.26), Vector2(-0.06, 0.42),
 		Vector2(-0.3, 0.42), Vector2(-0.36, 0.1), Vector2(-0.54, 0.02), Vector2(-0.5, -0.3)])
-	b.line(t * Vector2(-0.46, 0.06), t * Vector2(-0.68, -0.56), size * 0.3, Color(p.outline))
-	b.line(t * Vector2(-0.48, 0.02), t * Vector2(-0.67, -0.5), size * 0.17, Color(p.blade))
+	var club := t * PackedVector2Array([Vector2(-0.4, 0.12), Vector2(-0.49, 0.14), Vector2(-0.78, -0.42), Vector2(-0.74, -0.62), Vector2(-0.58, -0.66), Vector2(-0.5, -0.48)])
+	b.polyline(club, size * 0.1, Color(p.outline), true)
+	b.shape(club, Color(p.blade).darkened(0.35))
+	b.shape(t * PackedVector2Array([Vector2(-0.49, 0.14), Vector2(-0.78, -0.42), Vector2(-0.74, -0.62), Vector2(-0.67, -0.5)]), Color(p.blade))
+	for stud: Vector2 in [Vector2(-0.6, -0.56), Vector2(-0.68, -0.42), Vector2(-0.56, -0.38)]:
+		b.ellipse(t * stud, Vector2(0.035, 0.035) * size, Color(p.outline), Color(p.blade).lightened(0.35), 8)
 	b.polyline(body, size * 0.12, Color(p.outline), true)
 	b.shape(body, Color(p.body))
 	b.poly(t * PackedVector2Array([Vector2(-0.2, -0.42), Vector2(0.02, -0.42), Vector2(-0.06, 0.02), Vector2(-0.44, -0.02), Vector2(-0.44, -0.28)]), Color(p.light))
@@ -305,7 +368,4 @@ static func _whetstone(b: TriBatch, t: Transform2D, size: float, p: Dictionary) 
 	b.polyline(stone, size * 0.1, Color(p.outline), true)
 	b.poly(stone, Color(p.body))
 	b.poly(t * PackedVector2Array([Vector2(-0.42, 0.02), Vector2(0.26, -0.14), Vector2(0.44, 0.0), Vector2(-0.26, 0.18)]), Color(p.light))
-	b.line(t * Vector2(-0.4, -0.08), t * Vector2(0.3, -0.72), size * 0.17, Color(p.outline)) # blade across it
-	b.line(t * Vector2(-0.2, -0.27), t * Vector2(0.28, -0.7), size * 0.08, Color(p.blade))
-	b.line(t * Vector2(-0.38, -0.1), t * Vector2(-0.2, -0.27), size * 0.09, Color(p.eyes))
-	b.line(t * Vector2(-0.3, -0.34), t * Vector2(-0.1, -0.18), size * 0.07, Color(p.eyes))
+	ItemPainter.held(b, t, size, Data.art.rows.held_longsword, Vector2(-0.26, -0.12), 0.0, 0.85)

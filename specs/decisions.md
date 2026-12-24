@@ -101,3 +101,10 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | Ancestral gear brought on a run comes back only if it is chosen at the reaper | Dan's answer. It can now be offered again, which #50 ruled out; otherwise it could never come back | "Ancestral gear always returns", above |
 | 2026-12-24 | Closing or reloading the page during a run loses the gear that was brought | Follows from the row above: it leaves the stash at the start, and runs aren't saved | |
 | 2026-12-24 | No tagline on the title | Dan | |
+| 2026-12-24 | Ancestral gear is never lost: what is brought is a copy, and the reaper adds to the stash | Dan: it is how gear builds up between runs | "comes back only if it is chosen at the reaper" and "loses the gear that was brought", above |
+| 2026-12-24 | Bought gear isn't ancestral. If any is worn, the reaper offers at least one bought item | Dan. Read as a guaranteed place on the blanket, not an extra item kept. The reaper's side is built; the smith (#91) must mark what it sells as `bought` and keep the mark in the save | |
+| 2026-12-24 | The reaper is silent: an empty black hood, a stirring cloak, no lines of its own | Dan | "the reaper thinks you're an idiot" in #50 |
+| 2026-12-24 | Items lie on the blanket as they are, slightly turned, without frames; rarity shows once one is picked | Dan | Item frames on the blanket |
+| 2026-12-24 | Muted palette, and modifiers as ground motifs with slow movement instead of icons | Dan: Diablo 2 colours, dark supernatural horror. Each motif has its own shape, so colour is still not the only clue. Reduced motion stops the movement | Modifier icons and glowing rims |
+| 2026-12-24 | The hero is drawn in what they wear; an empty slot shows a base outfit | Dan | |
+| 2026-12-24 | v0.5 | Dan asked for all of it to be merged, after being asked about v0.5 | |

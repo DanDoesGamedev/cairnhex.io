@@ -412,7 +412,7 @@ func _draw_badge(row: Dictionary) -> void:
 	var r := minf(c.x, c.y)
 	var b := TriBatch.new()
 	b.ellipse(c, Vector2(r, r), Color(_p.ui_gold_dim), Color(_p.ui_gold_dim), 28)
-	b.ellipse(c, Vector2(r, r) * 0.88, Color(_p.bg), Color(_p.stone_light), 28)
+	b.ellipse(c, Vector2(r, r) * 0.88, Color(_p.bg), Color(_p.backdrop_light), 28)
 	if _board: # experience fills the rim, clockwise from the top
 		var full := PackedVector2Array()
 		var share := clampf(_board.hero.xp / float(Perks.needed(_board.hero.level, Data.tables)), 0.0, 1.0)
@@ -422,7 +422,7 @@ func _draw_badge(row: Dictionary) -> void:
 			b.polyline(full, maxf(3.0, r * 0.12), Color(_p.select))
 	b.draw(_badge)
 	_badge.draw_set_transform(c + Vector2(0, r * 0.18))
-	TokenPainter.draw_hero(_badge, r * 0.92, row)
+	TokenPainter.draw_hero(_badge, r * 0.92, row, _board.hero.worn if _board else {})
 	_badge.draw_set_transform(Vector2.ZERO)
 	if _board:
 		Fx.text(_badge, Vector2(c.x + r * 0.72, c.y + r * 1.02), str(int(_board.hero.level)), 17, Color(_p.select))

@@ -71,13 +71,13 @@
     "play": "Enter the dungeon",
     "stash": "Stash",
     "best": "Deepest: threat {best_threat}  ·  Runs: {runs}",
-    "first": "Swipe or tap to step. Match three glowing hexes."
+    "first": "Swipe or tap to step. Match three hexes of a kind."
   },
   "hub": {
     "title": "Next run",
     "begin": "Begin",
     "starts": "Starts at threat {threat}",
-    "why": "Strong gear starts you deeper, with better loot.",
+    "why": "Strong gear starts you deeper, with better loot. It always comes back to your stash.",
     "why_risk": "Strong gear starts you deeper. What you bring is lost unless you choose it again at the reaper.",
     "bring": "Tap up to {n} items below to bring them.",
     "stash": "Stash {n} / {of}",
@@ -115,15 +115,14 @@
   },
   "reaper": {
     "title": "Take one thing",
-    "lead": "The reaper unfurls a blanket over what you were.",
-    "empty": "The reaper has nothing of yours to offer.",
+    "empty": "The blanket is empty.",
     "take": "Take this",
     "back": "Look again",
     "gold": "{gold} gold",
     "gold_text": "A share of what you carried. It goes to the town.",
     "nothing": "Take nothing",
     "nothing_sure": "Nothing? You are sure?",
-    "nothing_very": "The reaper thinks you're an idiot. Really nothing?",
+    "nothing_very": "All of it will be lost. Really nothing?",
     "nothing_yes": "Take nothing",
     "leave": "Move on",
     "yours": "Already ancestral: {n}",

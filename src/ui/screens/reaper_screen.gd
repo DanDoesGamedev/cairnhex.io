@@ -5,8 +5,11 @@ extends Screen
 var _offer := {}
 var _picked: Variant = null # an item, "gold" or null
 var _doubts := 0 # times the player has said they want nothing
-var _stage := Control.new() # the reaper and the blanket
-var _life := Control.new() # what moves on it; the rest is drawn once
+var _stage := Control.new() # the scythe, with the rest on top of it
+var _cloak := Control.new()
+var _blanket := Control.new()
+var _life := Control.new() # redrawn as it moves; the rest is drawn once, and a shader stirs the cloak
+var _draught := ShaderMaterial.new()
 var _hands := Control.new()
 var _things := Control.new()
 var _words := VBoxContainer.new()
@@ -22,13 +25,16 @@ func _init() -> void:
 	_stage.custom_minimum_size.y = 300
 	_stage.size_flags_vertical = SIZE_EXPAND_FILL
 	var row: Dictionary = Data.art.rows.reaper
-	_stage.draw.connect(func() -> void:
-		ReaperPainter.figure(_stage, _foot_at(), _tall(), row)
-		ReaperPainter.blanket(_stage, _rug(), row))
-	_life.draw.connect(func() -> void: ReaperPainter.life(_life, _rug(), _foot_at(), _tall(), _clock, row))
+	_stage.draw.connect(func() -> void: ReaperPainter.behind(_stage, _foot_at(), _tall(), row))
+	_cloak.draw.connect(func() -> void: ReaperPainter.figure(_cloak, _foot_at(), _tall(), row))
+	_blanket.draw.connect(func() -> void: ReaperPainter.blanket(_blanket, _rug(), row))
+	_life.draw.connect(func() -> void: ReaperPainter.life(_life, _rug(), _clock, row))
 	_hands.draw.connect(func() -> void: ReaperPainter.hands(_hands, _foot_at(), _tall(), row))
 	_stage.resized.connect(_lay_out)
-	for layer: Control in [_life, _hands, _things]:
+	_draught.shader = preload("res://src/art/cloak.gdshader")
+	_cloak.material = _draught
+	_hands.material = _draught
+	for layer: Control in [_cloak, _blanket, _life, _hands, _things]:
 		layer.mouse_filter = MOUSE_FILTER_IGNORE
 		_stage.add_child(layer)
 	box.add_child(_stage)
@@ -42,6 +48,7 @@ func _process(delta: float) -> void:
 	if is_visible_in_tree() and not _calm:
 		_clock += delta
 		_life.queue_redraw()
+		_draught.set_shader_parameter("clock", _clock)
 		if _spark:
 			_spark.queue_redraw()
 
@@ -54,9 +61,9 @@ func open(params: Dictionary) -> void:
 	_clock = 0.0
 	empty(_things)
 	for item: Dictionary in _offer.items:
-		var icon := ItemIcon.new(item, 72)
-		icon.pressed.connect(_pick.bind(item))
-		_things.add_child(icon)
+		var thing := Laid.new(item)
+		thing.pressed.connect(_pick.bind(item))
+		_things.add_child(thing)
 	if _offer.gold > 0:
 		var pile := GoldPile.new(_offer.gold)
 		pile.pressed.connect(_pick.bind("gold"))
@@ -82,8 +89,8 @@ func _show() -> void:
 	empty(_words)
 	empty(_foot)
 	_spark = null
-	for thing: BaseButton in _things.get_children():
-		thing.picked = _picked != null and (is_same(thing.get("item"), _picked) if thing is ItemIcon else _picked is String)
+	for thing: Laid in _things.get_children():
+		thing.picked = _picked != null and (_picked is String if thing is GoldPile else is_same(thing.item, _picked))
 	if _things.get_child_count() == 0:
 		label(s.empty, "ui_text", "", HORIZONTAL_ALIGNMENT_CENTER, _words)
 		_spark = button(s.leave, _leave, _words)
@@ -92,7 +99,6 @@ func _show() -> void:
 		return
 	if _picked == null and _doubts == 0:
 		_words.add_child(SectionHeader.new(s.title))
-		label(s.lead, "ui_muted", "Muted", HORIZONTAL_ALIGNMENT_CENTER, _words)
 		var nothing := button(s.nothing, _doubt, _foot)
 		nothing.size_flags_horizontal = SIZE_EXPAND_FILL
 		var yours := label(s.yours.format({"n": Save.data.stash.size()}), "ui_muted", "Muted", HORIZONTAL_ALIGNMENT_RIGHT, _foot)
@@ -180,7 +186,9 @@ func _lay_out() -> void:
 		var thing: Control = _things.get_child(i)
 		thing.size = Vector2(72, 72)
 		thing.position = Vector2(rug.get_center().x + (i - (n - 1) / 2.0) * step - 36, rug.get_center().y - 36)
-	for layer: Control in [_stage, _life, _hands]:
+	_draught.set_shader_parameter("top", _foot_at().y - _tall())
+	_draught.set_shader_parameter("tall", _tall())
+	for layer: Control in [_stage, _cloak, _blanket, _life, _hands]:
 		layer.queue_redraw()
 
 
@@ -209,22 +217,48 @@ func _draw_spark() -> void:
 	b.draw(_spark)
 
 
-# The gold on the blanket.
-class GoldPile extends BaseButton:
+# Something set down on the blanket: no frame, a shadow, and never quite straight. Picking it lifts it.
+class Laid extends BaseButton:
+	var item: Dictionary
 	var picked := false:
 		set(v):
 			picked = v
 			queue_redraw()
+	var _tilt := randf_range(-0.42, 0.42)
+	var _nudge := Vector2(randf_range(-4, 4), randf_range(-6, 6))
+
+	func _init(what := {}) -> void:
+		item = what
+		custom_minimum_size = Vector2(72, 72)
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		focus_entered.connect(queue_redraw)
+		focus_exited.connect(queue_redraw)
+
+	func _draw() -> void:
+		var c := size / 2.0 + _nudge
+		var lift := 9.0 if picked else 3.0 if is_hovered() or has_focus() else 0.0
+		var b := TriBatch.new()
+		if lift > 0.0:
+			var pool := Color(Data.art.palette.select)
+			b.ellipse(c, Vector2(44, 40), Color(pool, 0.0), Color(pool, 0.05 * lift), 28)
+		b.ellipse(c + Vector2(3, 12), Vector2(33, 20), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.75), 24)
+		b.draw(self)
+		_paint(c - Vector2(0, lift), 62.0 + lift * 0.7)
+
+	func _paint(at: Vector2, side: float) -> void:
+		ItemPainter.paint(self, Data.art.rows[Data.tables.items[item.base].art], at, side, _tilt)
+
+
+class GoldPile extends Laid:
 	var _amount: int
 
 	func _init(amount: int) -> void:
+		super()
 		_amount = amount
-		custom_minimum_size = Vector2(72, 72)
 
-	func _draw() -> void:
-		if picked:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(Data.art.palette.select), false, 3.0)
-		draw_set_transform(size / 2.0 + Vector2(0, -8))
-		TokenPainter.draw_figure(self, 58, Data.art.rows.pickup_coins)
+	func _paint(at: Vector2, side: float) -> void:
+		draw_set_transform(at - Vector2(0, 6))
+		TokenPainter.draw_figure(self, side * 0.86, Data.art.rows.pickup_coins)
 		draw_set_transform(Vector2.ZERO)
-		Fx.text(self, Vector2(size.x / 2.0, size.y - 4), str(_amount), 20, Color(Data.art.palette.treasure).lightened(0.4))
+		Fx.text(self, Vector2(size.x / 2.0, size.y), str(_amount), 18, Color(Data.art.palette.treasure).lightened(0.25))

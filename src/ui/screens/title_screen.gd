@@ -57,7 +57,7 @@ func _draw_cairn() -> void:
 	var rows: Dictionary = Data.art.rows
 	var p: Dictionary = Data.art.palette
 	var glow := TriBatch.new()
-	glow.ellipse(c - Vector2(0, r * 0.7), Vector2(r, r) * 3.6, Color(Color(p.ui_gold), 0.0), Color(Color(p.ui_gold), 0.2), 40)
+	glow.ellipse(c - Vector2(0, r * 0.7), Vector2.ONE * minf(r * 3.6, _art.size.x / 2.0), Color(Color(p.ui_gold), 0.0), Color(Color(p.ui_gold), 0.2), 40)
 	glow.draw(_art)
 	for tile: Array in [[Vector2(0, -r * 1.5), "terrain_floor", 1, ""], [Vector2(-w / 2.0, 0), "terrain_forest", 2, "mod_lightning"], [Vector2(w / 2.0, 0), "terrain_rock", 3, "mod_fire"]]:
 		_art.draw_set_transform(c + tile[0])

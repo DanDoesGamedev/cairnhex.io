@@ -10,6 +10,8 @@
 
 **Platform:** web only (GitHub Pages and the DDGD hub). **Mobile first:** portrait 390×844 touch is the primary layout; desktop landscape is a second layout of the same scenes.
 
+**Mood:** dark supernatural horror in a muted, Diablo 2-like palette. Nothing glows brightly; a modifier marks the ground with a thin rim, a motif and slow movement, never a big icon. The hero wears what is equipped.
+
 **Visual target:** the *simple* stage mockups in [`.dev/reference/stages/`](../.dev/reference/stages/) (dark dungeon, bevelled hex tiles, gold-trimmed panels, glowing modifier rims). Placeholders are **code art** (drawn with `_draw()`, shaders, `StyleBoxFlat`), no image files until the Release art pass. `hifi_not_target_stash.jpg` is **not** the target.
 
 ---
@@ -184,7 +186,7 @@ A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
 - **Summary:** counted from the events of the run (`src/core/run_stats.gd`).
 - **Reaper:** see *Equipment and death* below. **Stash:** `stash_size` items.
 - **Next run:** bring up to `loadout_slots` ancestral items, one for each slot. Starting threat = 1 + their power × `threat_per_power`, at most `start_threat_max`. The board starts at the size that threat has.
-- **What you bring is at stake:** it leaves the stash when the run starts, and only comes back if you choose it at the reaper. `ancestral_returns` (dev panel) switches to a copy that is never lost.
+- **Ancestral gear is never lost:** what you bring is a copy, so the stash only grows. The reaper adds to it. `ancestral_returns` (dev panel) can switch this off: then what you bring has to be won back.
 - **Save:** `user://save.json` (IndexedDB in a browser), versioned, with a migration for each step (`src/core/save_file.gd`).
 
 ### Traits (`data/traits.json`)
@@ -320,7 +322,7 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `elite_bonus` | extra share of every stat for elites | 0.5 |
 | `loadout_slots`, `stash_size` | items to bring; items kept | 2, 20 |
 | `threat_per_power`, `start_threat_max` | how far strong gear starts you | 0.5, 10 |
-| `ancestral_returns` | ancestral gear can't be lost, and is never offered again | off |
+| `ancestral_returns` | ancestral gear can't be lost, and is never offered again | on |
 | `reaper_items`, `reaper_gold` | items offered; percent of gold offered | 3; 25 to 50 |
 | `long_press_ms` | how long to hold to inspect | 400 |
 | `match_shape`, `match_min` | what counts as a match, and how many hexes it takes | `trio`, 3 |
@@ -387,9 +389,9 @@ Milestones: `F · Foundation` → `S0 Movement` → `S1 Collision` → `S2 Modif
 
 ### Equipment and death
 - Found items are magic (blue, up to 1 prefix and 1 suffix) or rare (yellow, more; at most 2 of each). Shrines and travelling enchanters add enchantments. A very small grid stash during a run.
-- **The reaper:** on death, a grim reaper stands over the body on black and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items, including ancestral ones you brought. Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
+- **The reaper:** on death, a grim reaper stands over the body on black, silent, its hood empty, its cloak stirring, and unfurls a purple blanket with blinking eyes and smouldering edges. It holds 3 random worn items that aren't ancestral yet. **If you wore anything bought at the smith, at least one bought item is among them** (items marked `bought`). Take **one item** (it becomes *ancestral*), or **25 to 50% of your gold**, or **nothing**.
   - No gear or no gold: that choice isn't offered. A small list at bottom right shows what is already ancestral.
-  - Every choice needs confirming; taking nothing needs it twice ("the reaper thinks you're an idiot"). With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
+  - Every choice needs confirming; taking nothing needs it twice. With an empty blanket the button is lit by a trailing gold spark and needs no confirming.
 
 ### Town and lineage ("Rogue Legacy meets Darkest Dungeon meets Halls of Torment")
 - **Between runs:** a large, upgradeable stash with tabs; sell gear; a **smith** sells cheap plain gear that only becomes ancestral if chosen after a run; an **enchanter's lab** disenchants gear to learn its enchantment and gain **ether**, then enchants ancestral items with free slots for gold and ether.

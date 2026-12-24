@@ -60,6 +60,11 @@ func test_reaper() -> String:
 			return "offered %s" % [offer.items]
 		if offer.gold < 25 or offer.gold > 50:
 			return "offered %d gold" % offer.gold
+	hero.worn[c.data.items.cap.slot].bought = true
+	for i in 100:
+		var items: Array = Legacy.offer(hero, c).items
+		if items.size() != 3 or items.filter(func(item: Dictionary) -> bool: return item.get("bought", false)).size() != 1:
+			return "the bought cap must be on offer, once"
 	c.tunables.ancestral_returns = false # now even the ring is at stake
 	hero.worn = {"ring": hero.worn.ring}
 	return "" if Legacy.offer(hero, c).items.size() == 1 else "the ring should be on offer"

@@ -81,6 +81,7 @@ func show_board(board: Board) -> void:
 	_hero.resize(hex_size)
 	_hero.position = _px(board.hero_at)
 	_hero.armour = board.hero.armour
+	_hero.worn = board.hero.worn
 	_hero.modulate = Color.WHITE if board.hero.hp > 0 else Color.TRANSPARENT
 	_mark_attackers()
 	_world.position = _camera(board.hero_at)

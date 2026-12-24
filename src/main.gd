@@ -37,7 +37,7 @@ func _ready() -> void:
 	_hud.theme = ui_theme
 	_dev.theme = ui_theme
 	_flow.theme = ui_theme
-	for key: String in ["bg", "stone", "stone_light"]:
+	for key: String in ["bg", "backdrop", "backdrop_light"]:
 		_stone.set_shader_parameter(key, Color(Data.art.palette[key]))
 	$Back/Backdrop.texture = _baker.get_texture()
 	_input.view = _view

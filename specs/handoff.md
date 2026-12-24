@@ -17,21 +17,20 @@ Ask before merging and before changing the version in ddgd.json.
 
 | Stage | State |
 |---|---|
-| 0 to 3: movement, combat, modifiers, matches | Live, v0.4 |
-| 4 and 5: loot, threat, death, stash; and levels and perks (#87 to #89) | PR #99, waiting for Dan to merge |
+| 0 to 5: movement, combat, modifiers, matches, loot, threat, death, stash; and levels and perks (#87 to #89) | Live, v0.5 |
 | MVP: skills, bosses, tutorial | Blocked by **#55**, the playtest gate |
 
 ## Next
 
-1. Merge PR #99, and decide the version (0.5 suggested).
-2. Play it on a real phone: does the stash survive a reload (#51), and do three loops in a row work (#54)?
-3. Play enough to answer #55, then add its `approved` label.
+1. Play it on a real phone: does the stash survive a reload (#51), and do three loops in a row work (#54)?
+2. Play enough to answer #55, then add its `approved` label.
 
 ## Open questions
 
 - Runs may be long: simulated players last about 370 to 410 turns. The aim is about 10 minutes.
-- Reloading the page during a run loses the gear that was brought. Saving a run in progress would fix it.
-- The reaper offers 3 random worn items, so a brought item may not be among them.
+- Runs in progress are not saved: reloading the page ends the run. The stash is safe.
+- The smith (#91) must mark what it sells as `bought`, and `Items.clean` must keep the mark. The reaper already guarantees such an item a place on the blanket.
+- Are the muted modifier marks easy enough to tell apart on a small phone?
 
 ## Working on it
 
@@ -41,6 +40,8 @@ Ask before merging and before changing the version in ddgd.json.
 | Tune the feel | `?dev=1`, or `data/tunables.json` |
 | Skip the title | `?play=1` |
 | Add an item, affix, perk, enemy or threat step | A row in `data/`; its fields are in `design.md`, section 3 |
+
+**Look:** muted, Diablo 2-like, dark supernatural horror. Colours are all in `art/art.json`; the hero is drawn in what they wear, using the items' own art.
 
 **Traps**
 
