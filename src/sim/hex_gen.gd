@@ -1,17 +1,38 @@
-# Builds each hex that enters the board, from the spawn table for the current threat.
+# Builds each hex that enters the board, from the spawn table for the current threat. Enemies and
+# modifiers never appear next to the hero.
 class_name HexGen
 extends RefCounted
 
 
-static func make_cell(board: Board, at: Vector2i, ctx: Dictionary) -> Cell:
+# Rolls the hex waiting behind the board for every step the hero could take from here.
+static func roll_incoming(board: Board, ctx: Dictionary) -> void:
+	board.incoming.clear()
+	if ctx.tunables.movement_model != "line_shift":
+		return
+	for dir in 6:
+		var to := Hex.neighbor(board.hero_at, dir)
+		if Hex.in_board(to, board.radius):
+			board.incoming[dir] = make_cell(board, Hex.line(board.hero_at, dir, board.radius)[0], ctx, to)
+
+
+# `hero_at`: where the hero will be when this hex arrives, if not where they are now.
+static func make_cell(board: Board, at: Vector2i, ctx: Dictionary, hero_at := board.hero_at) -> Cell:
 	var table := _table(ctx.data.spawn, board.threat)
 	var cell := board.new_cell(_pick(table.weights, ctx.rng.stream("spawn")))
+	var near: bool = Hex.distance(at, hero_at) <= ctx.tunables.safe_spawn_radius
+	var mods: RandomNumberGenerator = ctx.rng.stream("modifier")
+	if mods.randf() < table.modifier_chance:
+		var id := _pick(table.modifiers, mods)
+		if not near and not cell.blocks(ctx.data):
+			cell.modifier = id
 	var rng: RandomNumberGenerator = ctx.rng.stream("occupant")
 	var roll := rng.randf()
 	var enemy := enemy_chance(board, cell.terrain, ctx)
 	var kind := "enemy" if roll < enemy else "pickup" if roll < enemy + table.pickup_chance else ""
-	if kind != "" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
+	if kind != "" and not cell.blocks(ctx.data) and at != hero_at and not (near and kind == "enemy"):
 		cell.occupant = _make_occupant(kind, cell.terrain, board.threat, ctx)
+	if cell.has_enemy():
+		cell.occupant.acted = board.turn # it waits a turn
 	return cell
 
 
@@ -43,11 +64,6 @@ static func _make_occupant(kind: String, terrain: String, threat: int, ctx: Dict
 	if rows[id].traits.has("ranged"):
 		what.dir = rng.randi() % 6
 	return what
-
-
-# Enemies never appear next to the hero.
-static func _is_safe(board: Board, at: Vector2i, kind: String, ctx: Dictionary) -> bool:
-	return at != board.hero_at and (kind != "enemy" or Hex.distance(at, board.hero_at) > ctx.tunables.safe_spawn_radius)
 
 
 # The row with the highest threat_min that the current threat has reached.

@@ -3,7 +3,7 @@
   "tag": "Hex-sliding roguelite · browser",
   "detail": "Shift the dungeon around your hero, chain tile combos, loot, die, keep one item.",
   "status": "wip",
-  "version": "0.2",
+  "version": "0.3",
   "order": 100,
   "genre": "Roguelike",
   "shots": {

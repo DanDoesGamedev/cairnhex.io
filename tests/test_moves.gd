@@ -68,7 +68,7 @@ func test_line_shift_blocked() -> String:
 func test_recentre() -> String:
 	var c := Fixture.ctx({"movement_model": "line_shift", "recentre_every": 2})
 	var b := Fixture.open_board(c)
-	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0}]
+	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0, "modifier_chance": 0.0, "modifiers": {"fire": 1}}]
 	Turn.resolve(b, Hex.Dir.E, c)
 	var under := b.cells[b.hero_at].uid
 	var ev := Turn.resolve(b, Hex.Dir.E, c)

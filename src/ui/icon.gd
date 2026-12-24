@@ -90,11 +90,29 @@ static func paint(b: TriBatch, icon: String, c: Vector2, s: float, tint: Color) 
 				b.line(t * -out, t * out, s * 0.06, tint)
 			for r: float in [0.22, 0.4]:
 				b.polyline(t * Hex.corners(r, true), s * 0.06, tint, true)
-		"skull":
+		"skull", "poison":
 			b.ellipse(t * Vector2(0, -0.1), Vector2(0.4, 0.36) * s, tint, tint, 18)
 			b.poly(t * PackedVector2Array([Vector2(-0.2, 0.1), Vector2(0.2, 0.1), Vector2(0.18, 0.44), Vector2(-0.18, 0.44)]), tint)
 			for x: float in [-0.16, 0.16]:
 				b.ellipse(t * Vector2(x, -0.06), Vector2(0.1, 0.11) * s, Color(0, 0, 0, 0.85), Color(0, 0, 0, 0.85), 10)
+		"flame", "fire":
+			b.shape(t * PackedVector2Array([Vector2(0.02, -0.5), Vector2(0.2, -0.22), Vector2(0.27, -0.34), Vector2(0.4, 0.04), Vector2(0.34, 0.3), Vector2(0.14, 0.47), Vector2(-0.14, 0.47), Vector2(-0.34, 0.3), Vector2(-0.4, 0.04), Vector2(-0.26, -0.2), Vector2(-0.17, -0.08)]), tint)
+			b.shape(t * PackedVector2Array([Vector2(0.02, -0.08), Vector2(0.18, 0.18), Vector2(0.12, 0.38), Vector2(-0.12, 0.38), Vector2(-0.18, 0.18)]), tint.lightened(0.6))
+		"lightning":
+			b.shape(t * PackedVector2Array([Vector2(0.12, -0.5), Vector2(-0.32, 0.08), Vector2(-0.04, 0.08), Vector2(-0.16, 0.5), Vector2(0.32, -0.12), Vector2(0.04, -0.12), Vector2(0.3, -0.5)]), tint)
+		"stone":
+			b.poly(t * PackedVector2Array([Vector2(-0.2, -0.4), Vector2(0.18, -0.42), Vector2(0.44, -0.08), Vector2(0.38, 0.34), Vector2(-0.34, 0.38), Vector2(-0.46, 0.0)]), tint, tint.lightened(0.25))
+			for crack: PackedVector2Array in [PackedVector2Array([Vector2(0.06, -0.4), Vector2(-0.06, -0.14), Vector2(0.1, 0.06), Vector2(-0.04, 0.36)]),
+					PackedVector2Array([Vector2(-0.06, -0.14), Vector2(-0.4, -0.02)]), PackedVector2Array([Vector2(0.1, 0.06), Vector2(0.4, 0.14)])]:
+				b.polyline(t * crack, s * 0.07, Color(0, 0, 0, 0.85))
+		"treasure":
+			b.poly(t * PackedVector2Array([Vector2(-0.44, -0.04), Vector2(-0.4, -0.28), Vector2(-0.24, -0.38), Vector2(0.24, -0.38), Vector2(0.4, -0.28), Vector2(0.44, -0.04)]), tint)
+			b.poly(t * PackedVector2Array([Vector2(-0.44, 0.04), Vector2(0.44, 0.04), Vector2(0.4, 0.38), Vector2(-0.4, 0.38)]), tint.darkened(0.15))
+			b.poly(t * PackedVector2Array([Vector2(-0.1, -0.1), Vector2(0.1, -0.1), Vector2(0.1, 0.14), Vector2(-0.1, 0.14)]), Color(0, 0, 0, 0.85), tint.lightened(0.6))
+		"coin":
+			b.ellipse(c, Vector2(0.42, 0.42) * s, tint.darkened(0.3), tint.darkened(0.3), 18)
+			b.ellipse(c, Vector2(0.33, 0.33) * s, tint, tint.lightened(0.35), 18)
+			b.line(t * Vector2(0, -0.17), t * Vector2(0, 0.17), s * 0.1, tint.darkened(0.45))
 		"round":
 			b.polyline(_circle(t, 0.4), s * 0.09, tint, true)
 			b.polyline(t * PackedVector2Array([Vector2(0, -0.24), Vector2(0, 0), Vector2(0.18, 0.1)]), s * 0.09, tint)

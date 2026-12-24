@@ -1,4 +1,4 @@
-# Hovertext for display elements. Hover or tap an icon for a short note; double-click or hold it for a
+# Hovertext for display elements. Hover or tap an icon for a short note; double-click, right-click or hold it for a
 # popup with the detail. Buttons don't get tips, because the same press would work the button.
 #   Tips.put(node, {"icon", "title", "text", "detail"})
 # A node with an empty tip only swallows taps, so they don't move the hero.

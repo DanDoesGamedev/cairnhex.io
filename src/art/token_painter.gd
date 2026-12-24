@@ -41,6 +41,35 @@ static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
+# Armour as riveted steel plates, on the same scale as the health bar it covers.
+static func armour_band(b: TriBatch, from: float, to: float, y: float, width: float, armour: int, max_hp: int) -> void:
+	var p: Dictionary = Data.art.palette
+	var end := lerpf(from, to, minf(1.0, armour / float(max_hp)))
+	b.line(Vector2(from - 1, y), Vector2(end + 1, y), width + 2, Color(p.bg))
+	b.line(Vector2(from, y), Vector2(end, y), width, Color(p.armour))
+	b.line(Vector2(from, y - width * 0.25), Vector2(end, y - width * 0.25), width * 0.3, Color(p.armour).lightened(0.5))
+	for i in range(1, mini(armour, max_hp)):
+		var x := lerpf(from, to, i / float(max_hp))
+		b.line(Vector2(x, y - width / 2.0), Vector2(x, y + width / 2.0), 1, Color(p.bg))
+
+
+# Steel shoulders and a breastplate over the hero, while there is armour left.
+static func draw_plating(ci: CanvasItem, size: float) -> void:
+	var steel := Color(Data.art.palette.armour)
+	var dark := Color(Data.art.palette.bg)
+	var b := TriBatch.new()
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	var chest := t * PackedVector2Array([Vector2(-0.2, -0.3), Vector2(0.0, -0.22), Vector2(0.2, -0.3), Vector2(0.22, -0.02), Vector2(0.0, 0.16), Vector2(-0.22, -0.02)])
+	b.polyline(chest, size * 0.06, dark, true)
+	b.shape(chest, steel.darkened(0.25))
+	b.line(t * Vector2(0, -0.22), t * Vector2(0, 0.14), size * 0.035, steel.lightened(0.45))
+	for side: float in [-1.0, 1.0]:
+		var at := t * Vector2(side * 0.31, -0.24)
+		b.ellipse(at, Vector2(0.17, 0.14) * size, dark, dark, 16)
+		b.ellipse(at, Vector2(0.135, 0.105) * size, steel.darkened(0.2), steel.lightened(0.45), 16)
+	b.draw(ci)
+
+
 # Enemies and pickups: params.shape picks the figure, the palette row colours it. `angle` is where a
 # shooter fires.
 static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0.0) -> void:
@@ -55,6 +84,9 @@ static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0
 		"brute": _brute(b, t, size, p)
 		"crawler": _crawler(b, t, size, p)
 		"spitter": _spitter(b, size, angle, p)
+		"rotling": _rotling(b, t, size, p)
+		"ember": _ember(b, t, size, p)
+		"coins": _coins(b, t, size, p)
 		"herbs": _herbs(b, t, size, p)
 		"whetstone": _whetstone(b, t, size, p)
 	b.draw(ci)
@@ -145,6 +177,45 @@ static func _grub(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> vo
 	for x: float in [0.28, 0.42]:
 		b.line(t * Vector2(x, -0.32), t * Vector2(x + 0.05, -0.5), size * 0.05, Color(p.outline))
 		b.ellipse(t * Vector2(x, -0.14), Vector2(0.04, 0.055) * size, Color(p.eyes), Color(p.eyes), 10)
+
+
+# A sagging heap of rot with one arm out, dripping.
+static func _rotling(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	var body := t * PackedVector2Array([Vector2(-0.1, -0.62), Vector2(0.14, -0.6), Vector2(0.28, -0.4), Vector2(0.34, -0.06), Vector2(0.58, 0.04), Vector2(0.54, 0.18), Vector2(0.36, 0.16),
+		Vector2(0.46, 0.4), Vector2(0.2, 0.32), Vector2(0.02, 0.44), Vector2(-0.18, 0.32), Vector2(-0.46, 0.4), Vector2(-0.34, -0.1), Vector2(-0.3, -0.46)])
+	b.polyline(body, size * 0.12, Color(p.outline), true)
+	b.shape(body, Color(p.body))
+	b.poly(t * PackedVector2Array([Vector2(-0.1, -0.56), Vector2(0.06, -0.54), Vector2(-0.04, 0.0), Vector2(-0.3, 0.26), Vector2(-0.28, -0.4)]), Color(p.light))
+	for spot: Vector3 in [Vector3(0.12, 0.06, 0.09), Vector3(-0.14, 0.18, 0.06), Vector3(0.24, 0.24, 0.05), Vector3(0.54, 0.28, 0.045)]:
+		b.ellipse(t * Vector2(spot.x, spot.y), Vector2.ONE * spot.z * size, Color(p.blade), Color(p.eyes), 10)
+	b.ellipse(t * Vector2(-0.08, -0.36), Vector2(0.07, 0.08) * size, Color(p.outline), Color(p.outline), 10)
+	b.ellipse(t * Vector2(0.13, -0.34), Vector2(0.05, 0.06) * size, Color(p.outline), Color(p.outline), 10)
+	b.ellipse(t * Vector2(-0.08, -0.36), Vector2(0.03, 0.03) * size, Color(p.eyes), Color(p.eyes), 6)
+	b.ellipse(t * Vector2(0.13, -0.34), Vector2(0.022, 0.022) * size, Color(p.eyes), Color(p.eyes), 6)
+
+
+# A cracked, glowing ball on short legs with a fuse on top.
+static func _ember(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	for x: float in [-0.2, 0.2]:
+		b.line(t * Vector2(x, 0.2), t * Vector2(x * 1.4, 0.44), size * 0.18, Color(p.outline))
+		b.line(t * Vector2(x, 0.2), t * Vector2(x * 1.4, 0.41), size * 0.09, Color(p.body))
+	b.glow_ring(t * Vector2(0, -0.08), Vector2(0.4, 0.4) * size, size * 0.2, Color(Color(p.blade), 0.5), 24)
+	b.ellipse(t * Vector2(0, -0.08), Vector2(0.42, 0.4) * size, Color(p.outline), Color(p.outline), 24)
+	b.ellipse(t * Vector2(0, -0.08), Vector2(0.35, 0.33) * size, Color(p.body), Color(p.light), 24)
+	for crack: PackedVector2Array in [PackedVector2Array([Vector2(-0.32, -0.12), Vector2(-0.16, 0.04), Vector2(-0.2, 0.2)]),
+			PackedVector2Array([Vector2(0.3, -0.18), Vector2(0.18, 0.02), Vector2(0.26, 0.14)]), PackedVector2Array([Vector2(-0.16, 0.04), Vector2(0.02, 0.12), Vector2(0.18, 0.02)])]:
+		b.polyline(t * crack, size * 0.055, Color(p.blade))
+	b.polyline(t * PackedVector2Array([Vector2(0, -0.44), Vector2(0.05, -0.6), Vector2(0.18, -0.66)]), size * 0.07, Color(p.light))
+	b.ellipse(t * Vector2(0.2, -0.67), Vector2(0.08, 0.08) * size, Color(p.blade), Color(p.eyes), 10)
+	for x: float in [-0.12, 0.12]:
+		b.ellipse(t * Vector2(x, -0.16), Vector2(0.055, 0.045) * size, Color(p.eyes), Color(p.eyes), 8)
+
+
+static func _coins(b: TriBatch, t: Transform2D, size: float, p: Dictionary) -> void:
+	for coin: Vector2 in [Vector2(-0.24, 0.16), Vector2(0.24, 0.16), Vector2(0.0, 0.24), Vector2(-0.12, 0.02), Vector2(0.13, 0.03), Vector2(0.01, -0.14)]:
+		b.ellipse(t * (coin + Vector2(0, 0.04)), Vector2(0.23, 0.15) * size, Color(p.outline), Color(p.outline), 18)
+		b.ellipse(t * (coin + Vector2(0, 0.03)), Vector2(0.19, 0.115) * size, Color(p.blade), Color(p.blade), 18)
+		b.ellipse(t * coin, Vector2(0.19, 0.115) * size, Color(p.body), Color(p.light), 18)
 
 
 # A dented breastplate.

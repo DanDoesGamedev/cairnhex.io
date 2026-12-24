@@ -22,6 +22,8 @@ static func row(unit: Dictionary, data: Dictionary) -> Dictionary:
 static func value(unit: Dictionary, stat: String, data: Dictionary) -> int:
 	if stat == "armour":
 		return unit.armour
+	if stat == "strength" and not can_melee(unit, data):
+		return 0
 	var normal: float = data.stats[stat].get("normal", 0)
 	var total := int(row(unit, data).stats.get(stat, normal)) + int(unit.bonus.get(stat, 0)) + from_conditions(unit, stat, data)
 	return maxi(1 if stat in ["strength", "speed"] else 0, total)
@@ -42,6 +44,11 @@ static func max_hp(unit: Dictionary, data: Dictionary) -> int:
 	return hp_for(value(unit, "vitality", data), unit.level, unit.kind == "hero" or row(unit, data).get("boss", false))
 
 
+# Without a Strength of its own, a unit can't bump or hit back.
+static func can_melee(unit: Dictionary, data: Dictionary) -> bool:
+	return row(unit, data).stats.has("strength")
+
+
 # The weapon row for "melee" or "ranged"; empty for bare hands or no bow.
 static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictionary:
 	return data.weapons.get(row(unit, data).get(kind, ""), {})
@@ -50,7 +57,7 @@ static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictiona
 # Damage before the target's block. 0 for ranged without a weapon.
 static func power(unit: Dictionary, kind: String, data: Dictionary) -> int:
 	var w := weapon(unit, kind, data)
-	if kind == "ranged" and w.is_empty():
+	if w.is_empty() if kind == "ranged" else not can_melee(unit, data):
 		return 0
 	return value(unit, "strength" if kind == "melee" else "perception", data) + int(w.get("damage", 0)) + from_conditions(unit, kind, data)
 
@@ -60,15 +67,33 @@ static func trait_value(unit: Dictionary, id: String, data: Dictionary) -> int:
 	return int(row(unit, data).traits.get(id, 0))
 
 
-static func add_condition(unit: Dictionary, id: String, data: Dictionary) -> void:
-	unit.conditions = unit.conditions.filter(func(c: Dictionary) -> bool: return c.id != id)
-	unit.conditions.append({"id": id, "turns": int(data.conditions[id].turns), "fresh": true})
+# Most conditions start again; those with `stacks` add up instead. turns -1: the row's own number.
+static func add_condition(unit: Dictionary, id: String, data: Dictionary, turns := -1) -> void:
+	var row: Dictionary = data.conditions[id]
+	if turns < 0:
+		turns = int(row.turns)
+	for c: Dictionary in unit.conditions:
+		if c.id == id:
+			c.turns = mini(int(row.max), c.turns + turns) if row.get("stacks", false) else turns
+			c.fresh = c.fresh or not row.has("damage") # topping up must not put off the damage
+			return
+	unit.conditions.append({"id": id, "turns": turns, "fresh": true})
+
+
+# [condition, damage] for each that hurts this turn. Stacking ones hurt more the longer they have left.
+static func condition_damage(unit: Dictionary, data: Dictionary) -> Array[Array]:
+	var hits: Array[Array] = []
+	for c: Dictionary in unit.conditions:
+		var row: Dictionary = data.conditions[c.id]
+		if row.has("damage") and not c.fresh:
+			hits.append([c.id, int(row.damage) * (int(c.turns) if row.get("stacks", false) else 1)])
+	return hits
 
 
 # End of a turn: regen, then conditions run down. Returns the health gained.
 static func tick(unit: Dictionary, data: Dictionary) -> int:
 	unit.regen += value(unit, "regen", data)
-	var gained := mini(unit.regen / 10, max_hp(unit, data) - unit.hp)
+	var gained := clampi(unit.regen / 10, 0, maxi(0, max_hp(unit, data) - unit.hp))
 	unit.regen %= 10
 	unit.hp += gained
 	for c: Dictionary in unit.conditions:

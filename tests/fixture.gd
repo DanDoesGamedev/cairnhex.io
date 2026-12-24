@@ -1,12 +1,18 @@
-# Shared by the tests: real data, a private copy of the tunables and a fixed seed.
+# Shared by the tests: real data, a private copy of the tunables and a fixed seed. Health is pinned here,
+# so balancing the game doesn't change what the tests expect.
 class_name Fixture
 extends RefCounted
+
+const VITALITY := {"walker": 9, "crawler": 5, "spitter": 5, "grub": 3, "archer": 6, "brute": 16}
 
 
 static func ctx(overrides := {}, seed_value := 42) -> Dictionary:
 	var loader := DataLoader.new()
 	loader.load_all()
 	var data: Dictionary = loader.tables
+	data.heroes.bladebound.stats.vitality = 10
+	for id: String in VITALITY:
+		data.enemies[id].stats.vitality = VITALITY[id]
 	data.tunables.merge(overrides, true)
 	return {"data": data, "tunables": data.tunables, "rng": SeededRng.new(seed_value)}
 
@@ -17,6 +23,8 @@ static func open_board(c: Dictionary, radius := 3) -> Board:
 	for h in b.cells:
 		b.cells[h].terrain = "floor"
 		b.cells[h].occupant = {}
+		b.cells[h].modifier = ""
+	b.incoming.clear()
 	return b
 
 

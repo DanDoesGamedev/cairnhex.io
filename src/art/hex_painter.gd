@@ -28,6 +28,25 @@ static func draw_cracks(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
+# A darker face, a glowing rim in the modifier's colour and its icon. The rim still shows when
+# someone stands on the hex, and every icon has its own shape, so colour is never the only clue.
+static func draw_modifier(ci: CanvasItem, size: float, row: Dictionary, pointy: bool) -> void:
+	var key: Array = [row.id, size, pointy]
+	if not _cache.has(key):
+		var b := TriBatch.new()
+		var color := Color(row.palette.color)
+		b.poly(Hex.corners(size * FACE, pointy), Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.3))
+		b.poly(Hex.corners(size * FACE, pointy), Color(color, 0.3), Color(color, 0.04))
+		var rim := Hex.corners(size * 0.87, pointy)
+		b.polyline(rim, size * 0.24, Color(color, 0.12), true)
+		b.polyline(rim, size * 0.14, Color(color, 0.35), true)
+		b.polyline(rim, maxf(2.0, size * 0.07), color, true)
+		Icon.paint(b, row.params.icon, Vector2(0, size * 0.02), size * 0.98, Color(0, 0, 0, 0.7))
+		Icon.paint(b, row.params.icon, Vector2.ZERO, size * 0.86, color)
+		_cache[key] = b
+	_cache[key].draw(ci)
+
+
 static func _build(size: float, row: Dictionary, variant: int, pointy: bool) -> TriBatch:
 	var b := TriBatch.new()
 	var p: Dictionary = row.palette
@@ -56,6 +75,7 @@ static func _build(size: float, row: Dictionary, variant: int, pointy: bool) -> 
 		"boulders": _boulders(b, rng, spots, size, p)
 		"waves": _waves(b, rng, int(row.params.count), size, p)
 		"peak": _peak(b, rng, size, p)
+		"pit": _pit(b, size, p, pointy)
 	b.polyline(inner, 1.2, Color(edge, 0.55), true)
 	return b
 
@@ -129,6 +149,17 @@ static func _waves(b: TriBatch, rng: RandomNumberGenerator, count: int, size: fl
 		for k in 9:
 			pts.append(Vector2(x0 + k * half * 0.21, y + sin(k * 1.5) * 0.025) * size)
 		b.polyline(pts, size * 0.035, Color(Color(p.detail), 0.85))
+
+
+# Nothing but broken walls going down into the dark.
+static func _pit(b: TriBatch, size: float, p: Dictionary, pointy: bool) -> void:
+	var rim := Hex.corners(size * 0.95, pointy)
+	for ring: Array in [[0.95, p.detail], [0.8, p.detail2], [0.62, p.face]]:
+		var pts := PackedVector2Array()
+		for i in 12:
+			var on := rim[i / 2].lerp(rim[(i / 2 + 1) % 6], 0.5 * (i % 2))
+			pts.append(on * float(ring[0]) * (1.0 if i % 2 == 0 else 0.92) + Vector2(0, size * (0.95 - float(ring[0])) * 0.3))
+		b.poly(pts, Color(ring[1]), Color(p.glow))
 
 
 static func _peak(b: TriBatch, rng: RandomNumberGenerator, size: float, p: Dictionary) -> void:

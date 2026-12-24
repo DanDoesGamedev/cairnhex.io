@@ -8,22 +8,26 @@ var selected := false:
 		if v != selected:
 			selected = v
 			queue_redraw()
+var modifier := "":
+	set(v):
+		modifier = v
+		queue_redraw()
 var _uid: int
-var _terrain: String
+var terrain: String
 var _cracks: int
 var _size: float
 var _pointy: bool
 
 
-func _init(uid: int, terrain: String, cracks: int, size: float, pointy: bool) -> void:
+func _init(uid: int, ground: String, cracks: int, size: float, pointy: bool) -> void:
 	_uid = uid
 	_size = size
 	_pointy = pointy
-	set_terrain(terrain, cracks)
+	set_terrain(ground, cracks)
 
 
-func set_terrain(terrain: String, cracks: int) -> void:
-	_terrain = terrain
+func set_terrain(to: String, cracks: int) -> void:
+	terrain = to
 	_cracks = cracks
 	queue_redraw()
 
@@ -37,19 +41,33 @@ func set_occupant(occupant: Dictionary) -> void:
 		add_child(token)
 
 
+# Hands the token over as this hex slides out from under it.
+func release_token() -> TokenView:
+	var old := token
+	token = null
+	return old
+
+
+func adopt(t: TokenView) -> void:
+	token = t
+	t.reparent(self)
+
+
 # Lets the old token fade while the hex is already free.
-func drop_token(fade: float) -> void:
+func drop_token(fade: float, to_size := 1.25) -> void:
 	var old := token
 	token = null
 	var t := old.create_tween().set_parallel()
 	t.tween_property(old, "modulate:a", 0.0, fade)
-	t.tween_property(old, "scale", Vector2(1.25, 1.25), fade)
+	t.tween_property(old, "scale", Vector2(to_size, to_size), fade)
 	t.chain().tween_callback(old.queue_free)
 
 
 func _draw() -> void:
-	var row: Dictionary = Data.art.rows[Data.tables.terrain[_terrain].art]
+	var row: Dictionary = Data.art.rows[Data.tables.terrain[terrain].art]
 	HexPainter.draw_tile(self, _size, row, _uid, _pointy)
+	if modifier != "":
+		HexPainter.draw_modifier(self, _size, Data.art.rows[Data.tables.modifiers[modifier].art], _pointy)
 	if _cracks > 0:
 		HexPainter.draw_cracks(self, _size, row)
 	if selected:

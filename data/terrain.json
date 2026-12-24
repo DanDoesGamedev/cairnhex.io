@@ -3,5 +3,6 @@
   {"id": "forest", "name": "Forest", "enemy_mult": 1.2, "blocks": false, "art": "terrain_forest", "text": "Crawlers and glowgrubs like it here."},
   {"id": "rock", "name": "Boulders", "enemy_mult": 1.2, "blocks": false, "art": "terrain_rock", "text": "The dead gather among the stones."},
   {"id": "water", "name": "Pool", "enemy_mult": 1.0, "blocks": false, "art": "terrain_water", "text": "Spitters breed in it."},
-  {"id": "mountain", "name": "Mountain", "enemy_mult": 0, "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain", "text": "Blocks the way and stops shots. Bump it twice to break it down."}
+  {"id": "mountain", "name": "Mountain", "enemy_mult": 0, "blocks": true, "hits": 2, "becomes": "rock", "art": "terrain_mountain", "text": "Blocks the way and stops shots. Bump it twice to break it down."},
+  {"id": "hole", "name": "Hole", "enemy_mult": 0, "blocks": false, "cause": "the pit", "art": "terrain_hole", "text": "The ground is gone. Step towards it, or slide a hex into it, and the gap closes. Shots fly over."}
 ]

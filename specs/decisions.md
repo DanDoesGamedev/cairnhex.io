@@ -58,3 +58,18 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-23 | On death keep one worn item (it becomes ancestral), or 25 to 50% of the gold, or nothing | Dan's design; settles #8 row 3 |  |
 | 2026-12-23 | Rarity by affix count: up to 1 prefix and 1 suffix is magic (blue); more is rare (yellow); at most 2 of each | Dan's design; settles #8 row 2 |  |
 | 2026-12-23 | Gold pays for town upgrades, the smith and enchanting; heirs come from an unlockable class pool, after a tutorial with a set warrior then ranger or mage | Dan's design; settles #8 rows 4 and 8 |  |
+| 2026-12-24 | Enemies and items ahead of the hero keep their place while the ground slides under them; behind, they ride their hex. Nothing leaves the board | Dan's rule, picked from two options. It also makes hexes a weapon: slide fire, poison or cracked stone under someone | Occupants always riding their hex |
+| 2026-12-24 | Enemies can't hit the hero on the turn they come within reach, however fast (`arrival_grace`, with a dev toggle) | Dan's rule; Dan isn't sure of the balance yet |  |
+| 2026-12-24 | Threat rises every 3 rounds (30 turns) | Dan: too fast. Boss threat 20 is now 570 turns away, so #57 will want a lower number | Threat +1 each round |
+| 2026-12-24 | With a mouse, a click moves and a right click inspects. Shooters reach 2 (Spitter) and 3 (Bone archer), and selecting one outlines its reach | Dan's playtest | Double-click to move, click to inspect; Spitter range 4 |
+| 2026-12-24 | Strength is optional. Glowgrub, Spitter, Bone archer and Emberling have none, so they never hit back | Dan's rule |  |
+| 2026-12-24 | Health is lower: hero 18 (was 20), Skeleton 7 (10), Brute 11 (18), the rest 2 to 5 | Dan: a bit high. Tests pin their own numbers, so balance can change freely |  |
+| 2026-12-24 | Modifier rows are `rules: [{on, effects}]` instead of `triggers` plus one `effect` | Fire does two different things at two moments, and Stage 3 only has to add `match` | Schema in #29 |
+| 2026-12-24 | Poison applies 2, not 3; Burning deals 1, not 2; fire deals 1, not 2 | Claude's numbers, scaled to the lower health. Poison 3 would be 6 of the hero's 18 | Numbers in #29 and #31 |
+| 2026-12-24 | Lightning seeks the nearest enemy within 2, never hurts the hero and works once. Cracked stone caves in when bumped or slid under someone | Claude's reading: two hexes help and two hurt, and stone gives holes (#81) a source | Lightning and stone rows in #29 |
+| 2026-12-24 | A hole is a terrain row. The slide stops at the first hole ahead and fills it | Same rule whether the hole is next to the hero or further on |  |
+| 2026-12-24 | Gold drops as a pile on the enemy's hex; whoever falls into a hole takes it along | Dan asked for gold now, ahead of #44 |  |
+| 2026-12-24 | Rotling (poison where it dies) and Emberling (explodes 2 turns after you come close), as rows in `data/abilities.json` | Dan asked for enemy abilities now; hero skills (#56) can reuse the same ops |  |
+| 2026-12-24 | The incoming hex is shown small on the rim, not as a full hex outside it | A full extra ring would shrink every hex on a phone | Ghost row in #32 |
+| 2026-12-24 | Simulated careless runs (40) end around threat 6 after about 155 turns (median) | Measured, not yet played by people | Run length rows above |
+| 2026-12-24 | Stage 2 and this feedback pass are one PR, with #81 and parts of #82 and #84 | Dan asked for them together | One issue per PR, for this stage |

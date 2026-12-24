@@ -36,21 +36,58 @@ flowchart LR
 
 ### Turn and round
 
-A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and rises by 1 each new round.
+A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and rises by 1 every 3 rounds.
 
 1. Player picks one of 6 directions. There is no waiting. Walking at the board edge does nothing and uses no turn.
-2. **Faster enemies act** (Speed above the hero's), fastest first.
+2. **Faster enemies act** (Speed above the hero's), fastest first. No enemy may hit the hero on the turn they first come within its reach (`arrival_grace`).
 3. **The hero moves.** What is on the next hex decides how:
    - **Empty or a pickup:** the hero steps in (taking the effect) and the line slides.
    - **Enemy:** bump attack. The hero hits, a survivor hits back unless it is a pacifist or has already acted. If it dies, the hero steps in and the line slides.
    - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
+   - **Cracked stone:** the bump caves it in and leaves a hole. No slide.
+   - **Hole:** the hero steps in and the line behind closes the gap. Nothing beyond the hole moves.
 4. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
-5. Modifiers trigger, then matches, then cascades (Stages 2 and 3).
-6. Regen and conditions tick. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5.
+5. End of turn, in this order: modifiers with `turn_end` (fire), lit fuses, conditions and regen (hero first).
+6. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5. The next incoming hexes are rolled.
 
-Enemies only move when their hex slides. Items have HP; one that runs out shatters and its effect is lost.
+Matches and cascades (Stage 3) go between the slide and step 4.
 
-Later exception: when the hex ahead has been **destroyed**, the line moves up to fill the gap instead.
+**What a slide moves**
+
+| Where | The hex | Whoever stands on it |
+|---|---|---|
+| Behind the hero | slides along | rides with it |
+| Ahead of the hero | slides on, or fills the first hole ahead | **stays put**; the ground changes under them |
+
+Nothing is ever pushed off the board. A mountain that slides under someone breaks into boulders. Items have HP; one that runs out shatters and its effect is lost.
+
+### Modifiers (`data/modifiers.json`, run by `src/sim/effects.gd`)
+
+| Moment | When |
+|---|---|
+| `enter` | the hero steps onto the hex, just before the slide |
+| `under` | the hex slides under an enemy or item |
+| `bump` | the hero bumps the hex, or whoever stands on it (after the blows) |
+| `turn_end` | every turn |
+
+| Modifier | Does |
+|---|---|
+| Poison | enter, under, bump: Poisoned 2 (stacks to 10; loses as much health as turns left) |
+| Fire | enter, under: Burning for 2 turns. Turn end: 1 damage to everything next to it, items too |
+| Lightning | enter, under, bump: 3 damage to the nearest enemy within 2, then one jump. Works once |
+| Cracked stone | blocks. bump, under: caves in; whoever stood there is lost, with their gold |
+| Treasure | enter: 3 to 6 gold. Works once |
+
+A condition starts to count the turn after it lands. Effects are the ops in `Effects.OPS`; a new op needs code, a new modifier doesn't.
+
+### Gold and abilities
+
+- **Gold:** an enemy that dies leaves a pile (`gold: [least, most]` on its row), unless it fell into a hole. A killing bump steps onto it at once.
+- **Abilities** (`data/abilities.json`): `death` runs when the enemy dies (Rotling: poison on its hex). `fuse` lights when the hero comes within `reach` and goes off `turns` later (Emberling: 4 damage around it, then a hole). Lit fuses show a countdown and hatching.
+
+### Incoming hexes
+
+The hex behind the board for each of the 6 steps is rolled in advance (`board.incoming`) and shown small on the rim while a move is previewed (`incoming_visible`: `none`, `on_preview`, `always`). It changes only when the hero moves.
 
 ### Stats
 
@@ -58,7 +95,7 @@ Hero and enemies share one stat block (`src/sim/stats.gd`; words in `data/stats.
 
 | Stat | Rule |
 |---|---|
-| Strength | Melee damage = Strength + melee weapon + melee modifiers, at least 1 |
+| Strength | Melee damage = Strength + melee weapon + melee modifiers, at least 1. A row without it can't bump or hit back |
 | Perception | Ranged damage = Perception + ranged weapon + ranged modifiers. Greyed out without a ranged weapon |
 | Arcana | Spell power = Arcana + spell + spell modifiers. Shows `-` until spells exist |
 | Vitality | Max HP = 10 + Vitality × Level for heroes and bosses, Vitality + Level for enemies |
@@ -66,7 +103,7 @@ Hero and enemies share one stat block (`src/sim/stats.gd`; words in `data/stats.
 | Block | Each hit loses this much, to a minimum of 1 |
 | Accuracy | 100% unless changed. A hit misses if d100 + the target's Dodge beats it |
 | Dodge | See Accuracy. 0% never avoids a 100% attacker |
-| Armour | Lost before HP; doesn't regenerate, can be added to |
+| Armour | Lost before HP; doesn't regenerate, can be added to. Shown as steel plates on the hero and over HP bars; losing it floats up in steel blue, and the last point breaks off in shards |
 | Regen | HP per round, tracked in tenths |
 
 The last five show only when they differ from normal. Enemies gain a level every `enemy_level_every` threat: +1 HP, Strength and Perception.
@@ -79,7 +116,7 @@ The last five show only when they differ from normal. Enemies gain a level every
 | Ranged (x) | Fires up to x hexes at the first hero, enemy, item or mountain. Without Aggressive it fires the way it faces, every turn |
 | Pacifist | Never attacks, even when hit |
 
-**Warnings:** "!" on an enemy that will hit the hero if nothing changes (red: before your move, orange: after it), and red hatching along the line of a shot.
+**Warnings:** "!" on an enemy that will hit the hero if nothing changes (red: before your move, orange: after it), and red hatching along the line of a shot and around a lit fuse. Selecting a shooter outlines every hex it can reach.
 
 ### Movement models (`line_shift` chosen in #20; `slide_all` stays as a dev option)
 - **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
@@ -95,24 +132,33 @@ The last five show only when they differ from normal. Enemies gain a level every
 | `spawn` | `uid`, `at`, `offset` (slide direction), `terrain`, `occupant` |
 | `grow` | `radius`; always last, followed by a `spawn` per ring hex |
 | `bump` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left), `swings[{by, chance, miss, dealt, hp, armour}]` |
-| `kill` | `uid`, `at`, `enemy`, `by` (`hero` or `shot`) |
+| `kill` | `uid`, `at`, `enemy`, `cause` (`hero`, `shot`, `hole`, or a modifier, condition or ability id) |
+| `stay` | `uid` (hex it stood on), `to_uid` (hex now under it), `at`: an occupant kept its place in a slide |
+| `trigger` | `uid`, `at`, `modifier`: followed by what it did |
+| `bolt` | `at`, `to` |
+| `hero_hurt` | `dealt`, `soaked`, `hp`, `armour`, `cause`: harm to the hero from anything but an attack |
+| `paint`, `destroy`, `crumble` | `uid`, `at`, and the new `modifier` or `terrain` |
+| `drop`, `gold` | `uid`, `at`, `occupant` or `amount` |
+| `fuse`, `blast` | `uid`, `at`, `enemy`, `left` |
+| `nudge` | `at`, `dir`: a bump into a blocking modifier |
 | `shot` | `uid`, `at`, `to`, `dir`, `enemy`, `miss`, `hit` (`hero`, `enemy`, `pickup`, `terrain` or empty), `target` (uid), `dealt` |
-| `hurt` | `uid`, `at`, `dealt`, `hp` (left): harm to an enemy or item from anything but the hero |
+| `hurt` | `uid`, `at`, `dealt`, `soaked`, `hp` (left), `cause`: harm to an enemy or item from anything but the hero |
 | `shatter` | `uid`, `at`, `pickup` |
 | `pickup` | `uid`, `at`, `pickup`, `op`, `amount` |
 | `crack` | `uid`, `at`, `dir`, `terrain`, `cleared` |
 | `enemy_attack` | `uid`, `at`, `enemy`, `dealt`, `swings` |
-| `condition` | `condition`: the hero gains it |
+| `condition` | `uid` (-1: the hero), `at`, `condition`: someone gains it |
 | `regen` | `uid` (-1: the hero), `amount`, `hp` |
-| `hero_died` | `cause` (enemy id); always last |
+| `hero_died` | `cause` (id of an enemy, modifier, condition or ability); always last |
 | `despawn` | `uid`, `at`, `offset` |
 | `hero_move` | `from`, `to` (`line_shift` only) |
 | `recentre` | `offset`; the events after it are a second slide |
-| `round` | `round`, `threat`: a new round begins |
-| `blocked` | `at`, `dir`, `reason` (`terrain` or `edge`); always alone, and the board is unchanged |
+| `round` | `round`, `threat`, `rose`: a new round begins |
+| `blocked` | `at`, `dir`, `reason` (`terrain`, `edge` or `no_strength`); always alone, and the board is unchanged |
 
 ### Edge cases
-- `uid` is the hex's id. An occupant always moves with its hex, so it needs no id of its own.
+- `uid` is the hex's id. An occupant can change hexes in a slide; `stay` says from which to which. What must follow a unit (`acted`, `ready`, `fuse`) is kept on the unit.
+- `slide_all` (dev option) keeps the old rule: occupants always ride their hex and can leave the board.
 - Terrain with `blocks` and no `hits` can't be broken.
 - Two triggers on one hex: resolve in `data/tunables.json` → `resolve_order`.
 - Cascade guard: stop after `cascade_max` loops.
@@ -128,22 +174,23 @@ The sim reads rows; it never hard-codes them.
 | `data/pickups.json` | something to walk onto | `id`, `name`, `text`, `hp`, `min_threat`, `weight`, `effect{op,amount,stat,condition}`, `art` |
 | `data/stats.json`, `data/traits.json` | a stat or trait and its words | `id`, `name`, `icon`, `text`, `detail` |
 | `data/weapons.json` | a weapon | `id`, `name`, `kind` (`melee` or `ranged`), `damage`, `inflicts` |
-| `data/conditions.json` | a buff or debuff | `id`, `name`, `good`, `icon`, `turns`, `text`, `stats{stat: change}` |
-| `data/modifiers.json` | a tile modifier | `id`, `name`, `triggers{on_enter,on_collide,on_match}`, `effect`, `art` |
-| `data/enemies.json` | an enemy | `id`, `level`, `stats{}`, `traits{id: x}`, `melee`, `ranged`, `min_threat`, `weight`, `terrain{id: weight multiplier}`, `text`, `art` |
+| `data/conditions.json` | a buff or debuff | `id`, `name`, `good`, `icon`, `turns`, `text`, `stats{stat: change}`, `damage`, `stacks`, `max`, `cause` |
+| `data/modifiers.json` | a tile modifier | `id`, `name`, `text`, `detail`, `cause`, `rules[{on[], effects[{op, ...}]}]`, `blocks`, `spent` (works once), `art` |
+| `data/abilities.json` | an enemy ability | `id`, `name`, `icon`, `text`, `detail`, `cause`, `when` (`death` or `fuse`), `reach`, `turns`, `effects[]` |
+| `data/enemies.json` | an enemy | `id`, `level`, `stats{}`, `traits{id: x}`, `abilities[]`, `gold[least, most]`, `melee`, `ranged`, `min_threat`, `weight`, `terrain{id: weight multiplier}`, `text`, `art` |
 | `data/difficulties.json` | a difficulty | `id`, `name`, `enemy_mult` |
 | `data/heroes.json` | a hero | `id`, `level`, `stats{}`, `traits{}`, `melee`, `ranged`, `text`, `art`; later its skills and energy source |
 | `data/strings.json` | player-facing text | key: text |
 | `data/dev_actions.json` | a dev panel row | `id`, `label`, `type`, `key`, `options` |
 | `data/items.json` | an item base | `id`, `slot`, `base_stats`, `art` |
 | `data/affixes.json` | an affix | `id`, `kind` (prefix/suffix), `slots`, `stat` or `hook`, `range`, `tier` |
-| `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `enemy_chance`, `enemy_share` (share of hexes that should hold an enemy), `pickup_chance` |
+| `data/spawn.json` | a spawn table | `threat_min`, `weights` (terrain), `enemy_chance`, `enemy_share` (share of hexes that should hold an enemy), `pickup_chance`, `modifier_chance`, `modifiers` (weights) |
 | `data/threat.json` | a breakpoint | `at`, `effects[]` |
 | `art/art.json` | a code-art painter row | `id`, `painter`, `palette`, `params`, optional `file` override |
 
 ```json
-{ "id": "poison", "name": "Poison", "triggers": { "on_enter": true, "on_collide": true, "on_match": true },
-  "effect": { "op": "apply_status", "status": "poison", "stacks": 3, "max": 10 }, "art": "mod_poison" }
+{ "id": "poison", "name": "Poison", "cause": "poison", "art": "mod_poison", "text": "...", "detail": "...",
+  "rules": [ { "on": ["enter", "under", "bump"], "effects": [ { "op": "condition", "condition": "poisoned", "turns": 2 } ] } ] }
 ```
 
 ### What slides in
@@ -152,7 +199,8 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 
 - **Crowd** = enemies this board size should hold (`enemy_share` × hexes) ÷ enemies on it now, kept between `crowd_min` and `crowd_max`. An emptier board fills faster.
 - **Which enemy:** `weight` × its multiplier for that terrain, from rows whose `min_threat` has been reached.
-- Nothing ever appears on a hex that is already on the board.
+- Nothing ever appears on a hex that is already on the board, except gold and what a dying enemy leaves.
+- Enemies and modifiers never arrive next to the hero.
 
 ### Tunables (`data/tunables.json`), starting values
 
@@ -170,7 +218,11 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `shot_ms_per_hex` | shot speed | 45 |
 | `preview_enabled`, `preview_ms` | show the turn while a swipe is held this long | on, 180 |
 | `shift_ms` | slide tween time | 200 |
-| `round_turns`, `threat_per_round` | turns in a round, threat gained each round | 10, 1 |
+| `round_turns`, `rounds_per_threat` | turns in a round, rounds for each point of threat | 10, 3 |
+| `arrival_grace` | no hits on the turn the hero comes within reach | on |
+| `incoming_visible` | when to show the hex about to slide in | `on_preview` |
+| `effect_ms` | pause after each effect that hurts or destroys | 220 |
+| `dev_paint` | dev panel: inspecting a hex paints this modifier | `off` |
 | `enemy_level_every` | threat per extra enemy level | 4 |
 | `long_press_ms` | how long to hold to inspect | 400 |
 | `match_min` | cluster size for a match | 3 |
@@ -195,13 +247,13 @@ Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board 
 
 | Do this | Mouse | Touch |
 |---|---|---|
-| Move | double-click a hex, drag, arrow keys, QWEASD, pad | tap, swipe, pad |
-| Inspect a hex, enemy or item | click | long press |
+| Move | click a hex, drag, arrow keys, QWEASD, pad | tap, swipe, pad |
+| Inspect a hex, enemy or item | right-click | long press |
 | Hovertext on an icon | hover or click | tap |
-| Icon's full popup | double-click or long press | long press or double tap |
+| Icon's full popup | right-click, double-click or long press | long press or double tap |
 
 - **Info panel:** docked under the board on wide screens and starts on the hero; over the bottom of the board on phones. `i` opens every number explained, `X` closes it.
-- **Long press** always shows `HoldRing`: an open ring, smaller than its target, that brightens as it fills and drains twice as fast when released.
+- **Long press** always shows `HoldRing`: an open ring, smaller than its target, that brightens as it fills. Released early, it drains twice as fast; once full, it is gone at once.
 - **Hovertext** is for display elements only (`Tips.put`); buttons keep their own press.
 
 ## 5. MVP (first build)

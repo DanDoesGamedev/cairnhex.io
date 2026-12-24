@@ -1,0 +1,8 @@
+[
+  { "id": "rot",   "name": "Rotten",   "icon": "skull", "cause": "poison",       "when": "death",
+    "text": "Leaves a poison hex where it dies.", "detail": "Finish it with your sword and you step straight into the poison.",
+    "effects": [ { "op": "paint", "modifier": "poison" } ] },
+  { "id": "blast", "name": "Volatile", "icon": "flame", "cause": "the explosion", "when": "fuse", "reach": 1, "turns": 2,
+    "text": "Lights its fuse when you come next to it, and explodes 2 turns later.", "detail": "Deals 4 damage to everything next to it and leaves a hole. Kill it first and nothing happens.",
+    "effects": [ { "op": "damage", "amount": 4 }, { "op": "destroy" } ] }
+]

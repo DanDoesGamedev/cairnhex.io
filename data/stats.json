@@ -1,9 +1,9 @@
 [
-  { "id": "strength",   "name": "Strength",   "base": true,  "icon": "hammer", "text": "Adds to melee damage.", "detail": "Melee damage = Strength + melee weapon + melee modifiers. Never below 1." },
+  { "id": "strength",   "name": "Strength",   "base": true,  "icon": "hammer", "text": "Adds to melee damage.", "detail": "Melee damage = Strength + melee weapon + melee modifiers. Never below 1. Anything without Strength can't bump or hit back." },
   { "id": "perception", "name": "Perception", "base": true,  "icon": "eye",    "text": "Adds to ranged damage.", "detail": "Ranged damage = Perception + ranged weapon + ranged modifiers. Greyed out without a ranged weapon." },
   { "id": "arcana",     "name": "Arcana",     "base": true,  "icon": "star",   "text": "Adds to spell power.", "detail": "Spell power = Arcana + the spell + spell modifiers. Greyed out without a spell." },
   { "id": "vitality",   "name": "Vitality",   "base": true,  "icon": "heart",  "text": "Sets maximum health.", "detail": "Heroes and bosses have 10 + Vitality x Level health. Enemies have Vitality + Level." },
-  { "id": "speed",      "name": "Speed",      "base": true,  "icon": "speed",  "text": "Higher acts first.", "detail": "Aggressive enemies faster than you strike before your move; the rest strike after it. Anyone at least twice as fast as their opponent attacks twice." },
+  { "id": "speed",      "name": "Speed",      "base": true,  "icon": "speed",  "text": "Higher acts first.", "detail": "Aggressive enemies faster than you strike before your move; the rest strike after it. Neither can hit you on the turn you first come within reach. Anyone at least twice as fast as their opponent attacks twice." },
   { "id": "block",      "name": "Block",      "base": false, "icon": "shield", "text": "Takes this much off every hit.", "detail": "Each hit loses this much damage, but always deals at least 1." },
   { "id": "accuracy",   "name": "Accuracy",   "base": false, "icon": "target", "text": "Chance to hit, before dodge.", "detail": "Normally 100%. The target's Dodge comes off it to give the chance to hit.", "suffix": "%", "normal": 100 },
   { "id": "dodge",      "name": "Dodge",      "base": false, "icon": "dodge",  "text": "Chance to avoid a hit.", "detail": "Comes off the attacker's Accuracy.", "suffix": "%" },
