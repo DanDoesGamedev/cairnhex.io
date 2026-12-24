@@ -68,7 +68,6 @@
     "reroll": "Reroll into {n}"
   },
   "title": {
-    "tagline": "The dungeon slides. You keep one thing.",
     "play": "Enter the dungeon",
     "stash": "Stash",
     "best": "Deepest: threat {best_threat}  ·  Runs: {runs}",
@@ -79,7 +78,7 @@
     "begin": "Begin",
     "starts": "Starts at threat {threat}",
     "why": "Strong gear starts you deeper, with better loot.",
-    "why_risk": "Strong gear starts you deeper. What you take is lost if you die.",
+    "why_risk": "Strong gear starts you deeper. What you bring is lost unless you choose it again at the reaper.",
     "bring": "Tap up to {n} items below to bring them.",
     "stash": "Stash {n} / {of}",
     "empty": "Nothing here yet. When you fall, the reaper lets you keep one thing you wore.",

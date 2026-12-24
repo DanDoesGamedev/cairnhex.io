@@ -33,7 +33,7 @@
   "stash_size": 20,
   "threat_per_power": 0.5,
   "start_threat_max": 10,
-  "ancestral_returns": true,
+  "ancestral_returns": false,
   "reaper_items": 3,
   "reaper_gold": [25, 50],
   "safe_spawn_radius": 1,

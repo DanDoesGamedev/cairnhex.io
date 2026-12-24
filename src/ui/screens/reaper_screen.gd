@@ -2,12 +2,12 @@
 class_name ReaperScreen
 extends Screen
 
-const EYES := [Vector2(0.12, 0.3), Vector2(0.88, 0.24), Vector2(0.3, 0.82), Vector2(0.7, 0.86), Vector2(0.5, 0.16), Vector2(0.06, 0.74), Vector2(0.94, 0.7)]
-
 var _offer := {}
 var _picked: Variant = null # an item, "gold" or null
 var _doubts := 0 # times the player has said they want nothing
 var _stage := Control.new() # the reaper and the blanket
+var _life := Control.new() # what moves on it; the rest is drawn once
+var _hands := Control.new()
 var _things := Control.new()
 var _words := VBoxContainer.new()
 var _foot := HBoxContainer.new()
@@ -21,9 +21,16 @@ func _init() -> void:
 	_shade.color = Color.BLACK
 	_stage.custom_minimum_size.y = 300
 	_stage.size_flags_vertical = SIZE_EXPAND_FILL
-	_stage.draw.connect(_draw_stage)
+	var row: Dictionary = Data.art.rows.reaper
+	_stage.draw.connect(func() -> void:
+		ReaperPainter.figure(_stage, _foot_at(), _tall(), row)
+		ReaperPainter.blanket(_stage, _rug(), row))
+	_life.draw.connect(func() -> void: ReaperPainter.life(_life, _rug(), _foot_at(), _tall(), _clock, row))
+	_hands.draw.connect(func() -> void: ReaperPainter.hands(_hands, _foot_at(), _tall(), row))
 	_stage.resized.connect(_lay_out)
-	_stage.add_child(_things)
+	for layer: Control in [_life, _hands, _things]:
+		layer.mouse_filter = MOUSE_FILTER_IGNORE
+		_stage.add_child(layer)
 	box.add_child(_stage)
 	_words.add_theme_constant_override("separation", 10)
 	box.add_child(_words)
@@ -34,7 +41,7 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if is_visible_in_tree() and not _calm:
 		_clock += delta
-		_stage.queue_redraw()
+		_life.queue_redraw()
 		if _spark:
 			_spark.queue_redraw()
 
@@ -160,9 +167,9 @@ func _leave() -> void:
 
 
 func _rug() -> Rect2:
-	var w := minf(_stage.size.x, 420.0)
+	var w := minf(_stage.size.x - 8, 420.0)
 	var h := minf(150.0, _stage.size.y * 0.42)
-	return Rect2((_stage.size.x - w) / 2.0, _stage.size.y - h - 8, w, h)
+	return Rect2((_stage.size.x - w) / 2.0, _stage.size.y - h - 16, w, h)
 
 
 func _lay_out() -> void:
@@ -173,54 +180,16 @@ func _lay_out() -> void:
 		var thing: Control = _things.get_child(i)
 		thing.size = Vector2(72, 72)
 		thing.position = Vector2(rug.get_center().x + (i - (n - 1) / 2.0) * step - 36, rug.get_center().y - 36)
-	_stage.queue_redraw()
+	for layer: Control in [_stage, _life, _hands]:
+		layer.queue_redraw()
 
 
-func _draw_stage() -> void:
-	var rug := _rug()
-	var b := TriBatch.new()
-	var purple := Color(Data.art.palette.ancestral)
-	var foot := rug.position.y + 14
-	var s := minf(minf(rug.position.y * 0.95, rug.size.x * 1.05), 380.0)
-	var t := Transform2D(0.0, Vector2(s, s), 0.0, Vector2(_stage.size.x / 2.0, foot))
-	var robe := Color("#15131a")
-	b.ellipse(t * Vector2(0, -0.5), Vector2(0.75, 0.62) * s, Color(purple, 0.0), Color(purple, 0.22), 36)
-	# The scythe, then the robe with its arms spread over the blanket.
-	b.line(t * Vector2(0.36, 0.02), t * Vector2(0.26, -0.92), s * 0.022, Color("#4a3a2c"))
-	b.shape(t * PackedVector2Array([Vector2(0.28, -0.95), Vector2(0.06, -0.99), Vector2(-0.14, -0.9), Vector2(-0.28, -0.74), Vector2(-0.1, -0.85), Vector2(0.08, -0.89), Vector2(0.27, -0.87)]), Color("#8d979c"))
-	b.shape(t * PackedVector2Array([Vector2(0, -0.86), Vector2(0.11, -0.78), Vector2(0.15, -0.6), Vector2(0.34, -0.42), Vector2(0.42, -0.2), Vector2(0.3, -0.24), Vector2(0.24, 0.0), Vector2(-0.24, 0.0),
-		Vector2(-0.3, -0.24), Vector2(-0.42, -0.2), Vector2(-0.34, -0.42), Vector2(-0.15, -0.6), Vector2(-0.11, -0.78)]), robe)
-	b.shape(t * PackedVector2Array([Vector2(0, -0.86), Vector2(-0.03, -0.62), Vector2(-0.12, -0.42), Vector2(-0.16, 0.0), Vector2(-0.24, 0.0), Vector2(-0.3, -0.24), Vector2(-0.42, -0.2), Vector2(-0.34, -0.42), Vector2(-0.15, -0.6), Vector2(-0.11, -0.78)]), robe.lightened(0.1))
-	b.ellipse(t * Vector2(0.01, -0.68), Vector2(0.075, 0.1) * s, Color.BLACK, Color.BLACK, 18)
-	for x: float in [-0.022, 0.042]:
-		b.ellipse(t * Vector2(x, -0.68), Vector2(0.011, 0.008) * s, purple.lightened(0.5), Color.WHITE, 8)
-	for x: float in [-0.4, 0.37]: # hands
-		for f in 3:
-			b.line(t * Vector2(x + f * 0.018, -0.21), t * Vector2(x + f * 0.024 - 0.012, -0.14), s * 0.013, Color("#d8cfb8"))
-	# The blanket, rolled out towards the player, with smouldering edges.
-	var rim: PackedVector2Array = []
-	for corner: Vector2 in [Vector2(0.08, 0), Vector2(0.92, 0), Vector2(1, 1), Vector2(0, 1)]:
-		rim.append(rug.position + corner * rug.size)
-	b.poly(rim, purple.darkened(0.72), purple.darkened(0.5))
-	for i in 4:
-		var from := rim[i]
-		var to := rim[(i + 1) % 4]
-		var steps := int(from.distance_to(to) / 14.0)
-		for k in steps:
-			var heat := 0.5 + 0.5 * sin(_clock * 2.3 + k * 1.7 + i * 2.0)
-			b.line(from.lerp(to, k / float(steps)), from.lerp(to, (k + 1.0) / steps), 2.0 + heat * 2.0, Color(Data.art.palette.fire).lerp(purple, 1.0 - heat * 0.8))
-	for i in EYES.size():
-		_draw_eye(b, rug.position + EYES[i] * rug.size, i, purple)
-	b.draw(_stage)
+func _foot_at() -> Vector2:
+	return Vector2(_stage.size.x / 2.0, _rug().position.y + 6)
 
 
-# Each eye blinks in its own time.
-func _draw_eye(b: TriBatch, at: Vector2, i: int, purple: Color) -> void:
-	var beat := fposmod(_clock + i * 1.37, 3.1 + i * 0.4)
-	var open := 1.0 if beat > 0.5 else absf(beat - 0.25) * 4.0
-	b.ellipse(at, Vector2(10, maxf(0.8, 5.5 * open)), purple.lightened(0.45), Color("#f4ead0"), 16)
-	if open > 0.4:
-		b.ellipse(at + Vector2(sin(_clock * 0.7 + i) * 3.0, 0), Vector2(2.6, 4.4 * open), Color.BLACK, Color.BLACK, 10)
+func _tall() -> float:
+	return minf(minf(_rug().position.y * 0.93, _rug().size.x * 1.05), 400.0)
 
 
 func _draw_spark() -> void:

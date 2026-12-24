@@ -27,7 +27,6 @@ func _init() -> void:
 	gilt.set_shader_parameter("bottom", Color(Data.art.palette.ui_gold).darkened(0.25))
 	_word.material = gilt
 	box.add_child(_word)
-	label(s.tagline, "ui_text")
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 14
 	box.add_child(gap)

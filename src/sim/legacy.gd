@@ -1,10 +1,10 @@
-# What a run leaves behind: the reaper's offer. Ancestral gear isn't part of it: it never left the stash
-# (`ancestral_returns`), and what was worn was a copy.
+# What a run leaves behind: the reaper's offer. Gear brought from the stash is at stake like the rest,
+# unless `ancestral_returns` is on: then it never left the stash, and what was worn was a copy.
 class_name Legacy
 extends RefCounted
 
 
-# {items, gold}: a few random worn items that aren't ancestral yet, and part of the gold.
+# {items, gold}: a few random worn items, and part of the gold.
 static func offer(hero: Dictionary, ctx: Dictionary) -> Dictionary:
 	var rng: RandomNumberGenerator = ctx.rng.stream("reaper")
 	var worn: Array = hero.worn.values().filter(func(item: Dictionary) -> bool: return not (item.ancestral and ctx.tunables.ancestral_returns))

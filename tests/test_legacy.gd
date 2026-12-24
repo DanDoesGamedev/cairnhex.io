@@ -53,6 +53,7 @@ func test_reaper() -> String:
 		hero.worn[c.data.items[base].slot] = Items.plain(base)
 	hero.worn.ring.ancestral = true
 	hero.gold = 100
+	c.tunables.ancestral_returns = true
 	for i in 200:
 		var offer := Legacy.offer(hero, c)
 		if offer.items.size() != 3 or offer.items.any(func(item: Dictionary) -> bool: return item.ancestral):

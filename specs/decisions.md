@@ -98,3 +98,6 @@ Newest at the bottom. Never edit an old entry; add a new one that supersedes it.
 | 2026-12-24 | Affixes met are not recorded for the library yet | The library screen doesn't exist | Last bullet of #42 |
 | 2026-12-24 | iOS Safari deletes a site's storage after 7 days without a visit; the dev panel can copy and paste a save | Browser rule, from #51 |  |
 | 2026-12-24 | Simulated runs: about 370 turns to threat 13 for a careless bot, 410 to threat 14 for a careful one, with about 20 finds (median; 10 and 8 runs). Without gear or levels: 170 turns, threat 6 | Measured, not yet played by people | Run length rows above |
+| 2026-12-24 | Ancestral gear brought on a run comes back only if it is chosen at the reaper | Dan's answer. It can now be offered again, which #50 ruled out; otherwise it could never come back | "Ancestral gear always returns", above |
+| 2026-12-24 | Closing or reloading the page during a run loses the gear that was brought | Follows from the row above: it leaves the stash at the start, and runs aren't saved | |
+| 2026-12-24 | No tagline on the title | Dan | |
