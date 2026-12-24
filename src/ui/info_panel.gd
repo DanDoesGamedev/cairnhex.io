@@ -89,6 +89,14 @@ func selected() -> int:
 	return _uid
 
 
+# The ground slid out from under what is selected: follow it, not the hex.
+func follow(events: Array[Dictionary]) -> void:
+	for e in events:
+		if e.type == "stay" and e.uid == _uid:
+			_uid = e.to_uid
+			return
+
+
 # After every turn, and on a new board.
 func update(board: Board) -> void:
 	if board != _board:
@@ -110,7 +118,7 @@ func refresh() -> void:
 	_sub.text = _info.sub
 	_hp.visible = _info.has("hp")
 	if _hp.visible:
-		_hp.set_values(_info.hp, _info.max)
+		_hp.set_values(_info.hp, _info.max, (_board.hero if c == null else c.occupant).armour)
 		Tips.put(_hp, Describe.health(_board.hero if c == null else c.occupant, Data.tables))
 	_text.text = _info.text
 	_text.visible = docked or _info.stats.is_empty() # phones keep it for the details sheet

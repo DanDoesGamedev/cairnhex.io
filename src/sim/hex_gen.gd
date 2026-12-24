@@ -12,6 +12,8 @@ static func make_cell(board: Board, at: Vector2i, ctx: Dictionary) -> Cell:
 	var kind := "enemy" if roll < enemy else "pickup" if roll < enemy + table.pickup_chance else ""
 	if kind != "" and not cell.blocks(ctx.data) and _is_safe(board, at, kind, ctx):
 		cell.occupant = _make_occupant(kind, cell.terrain, board.threat, ctx)
+	if cell.has_enemy():
+		cell.occupant.acted = board.turn # it waits a turn
 	return cell
 
 

@@ -100,8 +100,10 @@ func _check_unit(stem: String, row: Dictionary) -> void:
 		if not tables.stats.has(id):
 			errors.append("%s.json (%s): stat \"%s\" is not in stats.json" % [stem, row.id, id])
 	for id: String in tables.stats:
-		if tables.stats[id].base and not row.stats.has(id):
+		if tables.stats[id].base and id != "strength" and not row.stats.has(id):
 			errors.append("%s.json (%s): missing stat \"%s\"" % [stem, row.id, id])
+	if not row.stats.has("strength") and (row.has("melee") or (row.traits.has("aggressive") and not row.traits.has("ranged"))):
+		errors.append("%s.json (%s): needs Strength to fight hand to hand" % [stem, row.id])
 	for id: String in row.traits:
 		if not tables.traits.has(id):
 			errors.append("%s.json (%s): trait \"%s\" is not in traits.json" % [stem, row.id, id])

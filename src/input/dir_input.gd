@@ -1,6 +1,6 @@
 # Turns swipes, taps and keys into one signal: direction_chosen(dir).
-# Touch arrives as emulated mouse events, so phones and desktop share one path, except that a tap
-# moves and a click selects (a double click moves). Holding still on anything inspects it.
+# Touch arrives as emulated mouse events, so phones and desktop share one path: a tap or click moves,
+# and holding still on anything inspects it. With a mouse, a right click inspects at once.
 class_name DirInput
 extends Node
 
@@ -29,7 +29,6 @@ var _pressed_ms := 0
 var _aim := -1 # direction the held swipe or the mouse points at
 var _shown := -1
 var _swiped := false # this press has gone past the swipe distance
-var _touch := false
 var _double := false
 var _on: Control # the display element this press started on
 
@@ -53,7 +52,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_start = event.position
 			_pressed_ms = Time.get_ticks_msec()
 			_swiped = false
-			_touch = event.device == InputEvent.DEVICE_ID_EMULATION
 			_double = event.double_click
 			_on = tips.at(event.position)
 			tips.hide_tip()
@@ -62,6 +60,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			var from := _start
 			_drop()
 			_release(from, event.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		_drop()
+		_on = tips.at(event.position)
+		tips.hide_tip()
+		_inspect(event.position)
 	elif event is InputEventMouseMotion:
 		if _start == Vector2.INF:
 			_on = tips.at(event.position)
@@ -93,6 +96,10 @@ func _on_held() -> void:
 	var at := _start
 	_drop()
 	Input.vibrate_handheld(int(Data.tunables.haptic_ms))
+	_inspect(at)
+
+
+func _inspect(at: Vector2) -> void:
 	if _on:
 		tips.open(_on)
 	else:
@@ -110,10 +117,8 @@ func _release(from: Vector2, at: Vector2) -> void:
 				tips.open(_on)
 			else:
 				tips.show_for(_on)
-		elif _touch or _double:
-			_tap(at)
 		else:
-			inspected.emit(at)
+			_tap(at)
 
 
 # Where a held swipe or a hovering mouse points; -1 for nowhere.
@@ -128,7 +133,7 @@ func _point(at: Vector2) -> int:
 	return Hex.dir_from_vector(v, int(Data.tunables.directions), board.steps, view.pointy)
 
 
-# A tap or double click anywhere picks the direction it lies in from the hero, so it works however small the hexes are.
+# A tap or click anywhere picks the direction it lies in from the hero, so it works however small the hexes are.
 func _tap(at: Vector2) -> void:
 	if view.hex_at(at) != board.hero_at:
 		_choose(_towards(at))

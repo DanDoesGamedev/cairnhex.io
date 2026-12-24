@@ -1,5 +1,5 @@
 # The long-press gauge: an open ring that fills while you hold and drains twice as fast when you let
-# go. Anything opened by a long press uses this, so holding always looks the same.
+# go early. Once full it acts and is gone at once. Anything opened by a long press uses this, so holding always looks the same.
 class_name HoldRing
 extends Control
 
@@ -35,6 +35,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if _held and _progress >= 1.0:
 		_held = false
+		_progress = 0.0
 		filled.emit()
 
 

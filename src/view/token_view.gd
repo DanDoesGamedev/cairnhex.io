@@ -50,6 +50,8 @@ func _draw() -> void:
 	b.line(Vector2(-half, y), Vector2(half, y), 4, Color(p.hp_back))
 	if occupant.hp > 0:
 		b.line(Vector2(-half, y), Vector2(lerpf(-half, half, occupant.hp / float(_max_hp)), y), 4, Color(p.hp if enemy else p.heal).lightened(0.15))
+	if occupant.get("armour", 0) > 0:
+		TokenPainter.armour_band(b, -half, half, y - 5, 4, occupant.armour, _max_hp)
 	if warning != "":
 		var alarm := Color(p.blocked if warning == "now" else p.spark)
 		var c := Vector2(_size * 0.5, -_size * 0.5)

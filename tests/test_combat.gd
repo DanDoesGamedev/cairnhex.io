@@ -153,16 +153,81 @@ func test_every_step_slides() -> String:
 	return "" if Fixture.count(ev, "spawn") == 1 and b.hero_at == AT and b.cells[Vector2i(3, 0)] == walker else "got %s" % [ev]
 
 
+# Ahead of the hero the ground slides out from under everyone; behind, they come along.
+func test_nobody_is_pushed_off() -> String:
+	var c := Fixture.ctx()
+	for dir in 6:
+		var b := Fixture.open_board(c)
+		var ahead := Hex.DIRS[dir] * 3
+		var behind := Hex.DIRS[dir] * -2
+		var foe := Fixture.put_enemy(b, c, ahead, "grub").occupant
+		b.cells[Hex.DIRS[dir] * 2].occupant = {"kind": "pickup", "id": "herbs", "hp": 4}
+		var friend := Fixture.put_enemy(b, c, behind, "grub").occupant
+		var ev := Turn.resolve(b, dir, c)
+		if not is_same(b.cells[ahead].occupant, foe) or b.cells[Hex.DIRS[dir] * 2].occupant.get("id") != "herbs":
+			return "dir %d: something ahead moved" % dir
+		if not is_same(b.cells[behind + Hex.DIRS[dir]].occupant, friend) or not b.cells[Hex.DIRS[dir]].occupant.is_empty():
+			return "dir %d: whoever was behind should ride along" % dir
+		if Fixture.count(ev, "stay") != 2:
+			return "dir %d: %s" % [dir, ev]
+	return ""
+
+
+func test_mountain_breaks_under_someone() -> String:
+	var c := Fixture.ctx()
+	var b := Fixture.open_board(c)
+	var foe := Fixture.put_enemy(b, c, Vector2i(3, 0), "grub").occupant
+	b.cells[Vector2i(2, 0)].terrain = "mountain"
+	var ev := Turn.resolve(b, E, c)
+	return "" if Fixture.count(ev, "crumble") == 1 and b.cells[Vector2i(3, 0)].terrain == "rock" and is_same(b.cells[Vector2i(3, 0)].occupant, foe) else "got %s" % [ev]
+
+
+# Walking up to an enemy or into its line of fire is free, however fast it is.
+func test_no_hit_on_arrival() -> String:
+	for grace: bool in [true, false]:
+		var c := _sure({"arrival_grace": grace})
+		c.data.enemies.archer.stats.speed = 3
+		for id: String in ["walker", "crawler", "archer"]:
+			var b := Fixture.open_board(c)
+			b.cells[AT].terrain = "mountain" # so the second move doesn't leave
+			b.hero_at = Vector2i(-1, 0)
+			Fixture.put_enemy(b, c, Vector2i(1, -1) if id != "archer" else Vector2i(0, -3), id)
+			Turn.resolve(b, E, c)
+			if (b.hero.hp == 20) != (grace or id == "crawler"):
+				return "%s, grace %s: hero has %d on arrival" % [id, grace, b.hero.hp]
+			var left: int = b.hero.hp
+			b.cells[AT].terrain = "mountain"
+			b.cells[AT].cracks = 0
+			Turn.resolve(b, E, c)
+			if b.hero.hp >= left:
+				return "%s, grace %s: no hit the turn after" % [id, grace]
+	return ""
+
+
+func test_no_strength_no_fists() -> String:
+	var c := _sure()
+	var b := Fixture.open_board(c)
+	var foe := Fixture.put_enemy(b, c, AT, "spitter").occupant
+	foe.dir = Hex.Dir.NE # facing away
+	Turn.resolve(b, E, c)
+	if b.hero.hp != 20 or Stats.power(foe, "melee", c.data) != 0:
+		return "a spitter hit back with nothing"
+	c.data.heroes.bladebound.stats.erase("strength")
+	var before := b.snapshot()
+	var ev := Turn.resolve(b, E, c)
+	return "" if ev[0].get("reason") == "no_strength" and b.snapshot() == before else "got %s" % [ev]
+
+
 func test_rounds_raise_threat() -> String:
 	var c := Fixture.ctx()
 	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0}]
 	var b := Fixture.open_board(c)
-	for i in 25:
+	for i in 65:
 		var ev := Turn.resolve(b, E if i % 2 == 0 else Hex.Dir.W, c)
-		if (Fixture.count(ev, "round") == 1) != (i in [9, 19]):
+		if (Fixture.count(ev, "round") == 1) != (i % 10 == 9):
 			return "turn %d: %s" % [i + 1, ev]
 	if b.threat != 3:
-		return "threat %d after 25 turns" % b.threat
+		return "threat %d after 65 turns" % b.threat
 	Turn.resolve(b, Hex.Dir.NW, c)
 	b.hero_at = Vector2i(3, 0)
 	var turn := b.turn
@@ -215,6 +280,7 @@ func test_death_happens_once() -> String:
 func _fire(from: Vector2i, dir: int, setup: Callable) -> Array:
 	var c := _sure()
 	c.data.enemies.spitter.traits.ranged = 6
+	c.tunables.arrival_grace = false
 	var b := Fixture.open_board(c)
 	b.hero_at = Vector2i(-2, 3)
 	b.cells[Vector2i(-1, 3)].occupant = {"kind": "pickup", "id": "herbs", "hp": 4}
@@ -251,7 +317,7 @@ func test_range_and_aim() -> String:
 		Fixture.put_enemy(b, c, Vector2i(2, 0)))
 	if got[1][0].hit != "" or got[1][0].to != Vector2i(-1, 0):
 		return "range 2: %s" % [got[1]]
-	var c := _sure()
+	var c := _sure({"arrival_grace": false})
 	var b := Fixture.open_board(c)
 	Fixture.put_enemy(b, c, Vector2i(1, -3), "archer") # in line with (1, 0), where the hero ends up
 	if Turn.intent(b, Vector2i(1, -3), c) != {}:
@@ -293,7 +359,7 @@ func test_growth() -> String:
 	var b := Board.generate(2, c)
 	b.cells[AT].terrain = "floor"
 	b.cells[AT].occupant = {}
-	b.turn = 9
+	b.turn = 29
 	b.threat = int(c.tunables.grow_at["2"]) - 1
 	var ev := Turn.resolve(b, E, c)
 	if b.radius != 3 or b.cells.size() != 37 or Fixture.count(ev, "grow") != 1:
@@ -316,7 +382,7 @@ func test_preview_matches_and_changes_nothing() -> String:
 	return ""
 
 
-# Random runs: nobody appears beside the hero or out of nowhere, and the board never dries up.
+# Random runs: nobody appears beside the hero or out of nowhere, nobody is lost over the edge, and the board never dries up.
 func test_random_runs_stay_playable() -> String:
 	for seed_value in 60:
 		var c := Fixture.ctx({}, seed_value + 1)
@@ -333,15 +399,18 @@ func test_random_runs_stay_playable() -> String:
 					fresh[e.uid] = true
 					if e.occupant.get("kind") == "enemy" and Hex.distance(e.at, b.hero_at) <= 1:
 						return "seed %d turn %d: %s appeared beside the hero" % [seed_value, n, e.occupant.id]
-			var had := {}
+			var had := 0
 			for h: Vector2i in before.cells:
-				had[before.cells[h].uid] = not before.cells[h].occupant.is_empty()
+				had += int(not before.cells[h].occupant.is_empty())
+			var gone := Fixture.count(ev, "kill") + Fixture.count(ev, "shatter") + Fixture.count(ev, "pickup")
+			var now := 0
 			for h in b.cells:
 				var cell := b.cells[h]
-				if not cell.occupant.is_empty() and not fresh.has(cell.uid) and not had[cell.uid]:
-					return "seed %d turn %d: something appeared on an old hex" % [seed_value, n]
+				now += int(not cell.occupant.is_empty() and not fresh.has(cell.uid))
 				if not cell.occupant.is_empty() and cell.blocks(c.data):
 					return "seed %d turn %d: something is inside a mountain" % [seed_value, n]
+			if now != had - gone:
+				return "seed %d turn %d: %d on the board, expected %d - %d" % [seed_value, n, now, had, gone]
 			if b.cells.size() != Hex.all_in_radius(b.radius).size() or not Hex.in_board(b.hero_at, b.radius):
 				return "seed %d turn %d: broken board" % [seed_value, n]
 	return ""

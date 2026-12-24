@@ -22,6 +22,8 @@ static func row(unit: Dictionary, data: Dictionary) -> Dictionary:
 static func value(unit: Dictionary, stat: String, data: Dictionary) -> int:
 	if stat == "armour":
 		return unit.armour
+	if stat == "strength" and not can_melee(unit, data):
+		return 0
 	var normal: float = data.stats[stat].get("normal", 0)
 	var total := int(row(unit, data).stats.get(stat, normal)) + int(unit.bonus.get(stat, 0)) + from_conditions(unit, stat, data)
 	return maxi(1 if stat in ["strength", "speed"] else 0, total)
@@ -42,6 +44,11 @@ static func max_hp(unit: Dictionary, data: Dictionary) -> int:
 	return hp_for(value(unit, "vitality", data), unit.level, unit.kind == "hero" or row(unit, data).get("boss", false))
 
 
+# Without a Strength of its own, a unit can't bump or hit back.
+static func can_melee(unit: Dictionary, data: Dictionary) -> bool:
+	return row(unit, data).stats.has("strength")
+
+
 # The weapon row for "melee" or "ranged"; empty for bare hands or no bow.
 static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictionary:
 	return data.weapons.get(row(unit, data).get(kind, ""), {})
@@ -50,7 +57,7 @@ static func weapon(unit: Dictionary, kind: String, data: Dictionary) -> Dictiona
 # Damage before the target's block. 0 for ranged without a weapon.
 static func power(unit: Dictionary, kind: String, data: Dictionary) -> int:
 	var w := weapon(unit, kind, data)
-	if kind == "ranged" and w.is_empty():
+	if w.is_empty() if kind == "ranged" else not can_melee(unit, data):
 		return 0
 	return value(unit, "strength" if kind == "melee" else "perception", data) + int(w.get("damage", 0)) + from_conditions(unit, kind, data)
 

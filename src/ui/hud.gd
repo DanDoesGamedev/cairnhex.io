@@ -133,6 +133,7 @@ func select(uid: int) -> void:
 
 func on_turn(events: Array[Dictionary], board: Board) -> void:
 	_show_board(board)
+	_info.follow(events)
 	_info.update(board)
 	selection_changed.emit(_info.selected())
 	for e in events:
@@ -175,13 +176,14 @@ func _show_board(board: Board) -> void:
 	_threat.text = str(board.threat)
 	var of := int(Data.tunables.round_turns)
 	_turns = board.turn % of
-	var words := {"round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat, "marks": ", ".join(Data.tunables.grow_at.values().map(func(v: float) -> String: return str(int(v))))}
+	var climb := of * int(Data.tunables.rounds_per_threat)
+	var words := {"left": climb - board.turn % climb, "rounds": int(Data.tunables.rounds_per_threat), "round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat, "marks": ", ".join(Data.tunables.grow_at.values().map(func(v: float) -> String: return str(int(v))))}
 	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else String(_s.round).format(words)
 	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": _s.info.threat_detail.format(words)})
 	Tips.put(_round, {"icon": "round", "title": _s.info.round.format(words), "text": _s.info.round_text.format(words), "detail": _s.info.round_detail.format(words)})
 	_round.queue_redraw()
 	var health := Describe.health(board.hero, Data.tables)
-	_hp.set_values(board.hero.hp, Stats.max_hp(board.hero, Data.tables))
+	_hp.set_values(board.hero.hp, Stats.max_hp(board.hero, Data.tables), board.hero.armour)
 	Tips.put(_hp, health)
 	for old in _state.get_children():
 		old.free()

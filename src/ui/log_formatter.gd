@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen"]
+const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay"]
 
 
 # "" when nothing worth telling happened.
@@ -13,6 +13,8 @@ static func line(events: Array[Dictionary], data: Dictionary) -> String:
 	var shots := events.filter(func(e: Dictionary) -> bool: return e.type == "shot" and e.dealt > 0 and e.hit == "hero")
 	for e in events:
 		if e.type in SILENT:
+			continue
+		if e.type == "round" and not e.rose:
 			continue
 		if e.type == "blocked":
 			parts.append(strings["blocked_" + e.reason])

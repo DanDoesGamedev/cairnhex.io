@@ -13,16 +13,17 @@ static func swing(attacker: Dictionary, target: Dictionary, power: int, ctx: Dic
 	var odds := chance(attacker, target, ctx.data)
 	var miss: bool = odds == 0 if ctx.get("expect", false) else ctx.rng.stream("combat").randi_range(1, 100) > odds
 	var dealt := 0 if miss else maxi(1, power - Stats.value(target, "block", ctx.data))
-	hurt(target, dealt)
-	return {"by": attacker.kind, "chance": odds, "miss": miss, "dealt": dealt, "hp": target.hp, "armour": target.armour}
+	var soaked := hurt(target, dealt)
+	return {"by": attacker.kind, "chance": odds, "miss": miss, "dealt": dealt, "soaked": soaked, "hp": target.hp, "armour": target.armour}
 
 
-# Armour goes before health.
-static func hurt(target: Dictionary, amount: int) -> void:
+# Armour goes before health. Returns how much of the damage it took.
+static func hurt(target: Dictionary, amount: int) -> int:
 	var soaked := mini(target.get("armour", 0), amount)
 	if soaked > 0:
 		target.armour -= soaked
 	target.hp = maxi(0, target.hp - amount + soaked)
+	return soaked
 
 
 # Twice as fast as the opponent: attack twice.

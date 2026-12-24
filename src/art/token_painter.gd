@@ -41,6 +41,35 @@ static func draw_hero(ci: CanvasItem, size: float, row: Dictionary) -> void:
 	b.draw(ci)
 
 
+# Armour as riveted steel plates, on the same scale as the health bar it covers.
+static func armour_band(b: TriBatch, from: float, to: float, y: float, width: float, armour: int, max_hp: int) -> void:
+	var p: Dictionary = Data.art.palette
+	var end := lerpf(from, to, minf(1.0, armour / float(max_hp)))
+	b.line(Vector2(from - 1, y), Vector2(end + 1, y), width + 2, Color(p.bg))
+	b.line(Vector2(from, y), Vector2(end, y), width, Color(p.armour))
+	b.line(Vector2(from, y - width * 0.25), Vector2(end, y - width * 0.25), width * 0.3, Color(p.armour).lightened(0.5))
+	for i in range(1, mini(armour, max_hp)):
+		var x := lerpf(from, to, i / float(max_hp))
+		b.line(Vector2(x, y - width / 2.0), Vector2(x, y + width / 2.0), 1, Color(p.bg))
+
+
+# Steel shoulders and a breastplate over the hero, while there is armour left.
+static func draw_plating(ci: CanvasItem, size: float) -> void:
+	var steel := Color(Data.art.palette.armour)
+	var dark := Color(Data.art.palette.bg)
+	var b := TriBatch.new()
+	var t := Transform2D(0.0, Vector2(size, size), 0.0, Vector2.ZERO)
+	var chest := t * PackedVector2Array([Vector2(-0.2, -0.3), Vector2(0.0, -0.22), Vector2(0.2, -0.3), Vector2(0.22, -0.02), Vector2(0.0, 0.16), Vector2(-0.22, -0.02)])
+	b.polyline(chest, size * 0.06, dark, true)
+	b.shape(chest, steel.darkened(0.25))
+	b.line(t * Vector2(0, -0.22), t * Vector2(0, 0.14), size * 0.035, steel.lightened(0.45))
+	for side: float in [-1.0, 1.0]:
+		var at := t * Vector2(side * 0.31, -0.24)
+		b.ellipse(at, Vector2(0.17, 0.14) * size, dark, dark, 16)
+		b.ellipse(at, Vector2(0.135, 0.105) * size, steel.darkened(0.2), steel.lightened(0.45), 16)
+	b.draw(ci)
+
+
 # Enemies and pickups: params.shape picks the figure, the palette row colours it. `angle` is where a
 # shooter fires.
 static func draw_figure(ci: CanvasItem, size: float, row: Dictionary, angle := 0.0) -> void:

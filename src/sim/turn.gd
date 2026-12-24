@@ -14,19 +14,18 @@ static func resolve(board: Board, dir: int, ctx: Dictionary) -> Array[Dictionary
 	var at := _target(board, dir, ctx)
 	if not Hex.in_board(at, board.radius):
 		return [{"type": "blocked", "at": at, "dir": dir, "reason": "edge"}]
+	if board.cells[at].has_enemy() and not Stats.can_melee(board.hero, ctx.data):
+		return [{"type": "blocked", "at": at, "dir": dir, "reason": "no_strength"}]
 	var terrain: Dictionary = ctx.data.terrain[board.cells[at].terrain]
 	if terrain.blocks and not terrain.has("hits"):
 		return [{"type": "blocked", "at": at, "dir": dir, "reason": "terrain"}]
 	board.turn += 1
-	var acted := {} # uid -> true: nobody attacks twice in a turn, hitting back included
-	_enemies_act(board, true, acted, ctx, ev)
+	_note_reach(board, ctx)
+	_enemies_act(board, true, ctx, ev)
 	if board.hero.hp > 0:
-		_move(board, at, dir, acted, ctx, ev)
-	for e in ev:
-		if e.type == "spawn":
-			acted[e.uid] = true # whoever slid in this turn waits
+		_move(board, at, dir, ctx, ev)
 	if board.hero.hp > 0:
-		_enemies_act(board, false, acted, ctx, ev)
+		_enemies_act(board, false, ctx, ev)
 	if board.hero.hp > 0:
 		_end_turn(board, ctx, ev)
 	return ev
@@ -50,7 +49,7 @@ static func intent(board: Board, at: Vector2i, ctx: Dictionary) -> Dictionary:
 	var aggressive := Stats.trait_value(foe, "aggressive", ctx.data) > 0
 	var reach := Stats.trait_value(foe, "ranged", ctx.data)
 	if reach == 0:
-		return {"kind": "melee"} if aggressive and Hex.distance(at, board.hero_at) == 1 else {}
+		return {"kind": "melee"} if aggressive and Stats.can_melee(foe, ctx.data) and Hex.distance(at, board.hero_at) == 1 else {}
 	for dir: int in range(6) if aggressive else [foe.dir]:
 		if shot_end(board, at, dir, reach, ctx) == board.hero_at:
 			return {"kind": "ranged", "dir": dir, "to": board.hero_at}
@@ -69,17 +68,34 @@ static func shot_end(board: Board, from: Vector2i, dir: int, reach: int, ctx: Di
 	return at
 
 
+# Marks every enemy that could already hit the hero. Only those may do so this turn: walking up to an
+# enemy, or into its line of fire, is free. Marks live on the unit, because its hex can slide away.
+static func _note_reach(board: Board, ctx: Dictionary) -> void:
+	for at in board.cells:
+		if not intent(board, at, ctx).is_empty():
+			board.cells[at].occupant.ready = board.turn
+
+
+static func _may_hit(board: Board, foe: Dictionary, ctx: Dictionary) -> bool:
+	return not ctx.tunables.arrival_grace or foe.get("ready") == board.turn
+
+
+# Nobody attacks twice in a turn, hitting back included, and whoever slid in this turn waits.
+static func _has_acted(board: Board, foe: Dictionary) -> bool:
+	return foe.get("acted") == board.turn
+
+
 static func _target(board: Board, dir: int, ctx: Dictionary) -> Vector2i:
 	return MoveLineShift.target(board, dir) if ctx.tunables.movement_model == "line_shift" else MoveSlideAll.target(dir, ctx)
 
 
-static func _move(board: Board, at: Vector2i, dir: int, acted: Dictionary, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+static func _move(board: Board, at: Vector2i, dir: int, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	var cell := board.cells[at]
 	if cell.blocks(ctx.data):
 		_hit_terrain(cell, at, dir, ctx, ev)
 		return
 	if cell.has_enemy():
-		if not _strike(board, dir, at, acted, ctx, ev):
+		if not _strike(board, dir, at, ctx, ev):
 			return
 	elif not cell.occupant.is_empty():
 		_take(board, cell, at, ctx, ev)
@@ -103,15 +119,16 @@ static func _hit_terrain(cell: Cell, at: Vector2i, dir: int, ctx: Dictionary, ev
 
 # The hero hits first and a survivor hits back; whoever is twice as fast goes again.
 # Returns true if the enemy died.
-static func _strike(board: Board, dir: int, at: Vector2i, acted: Dictionary, ctx: Dictionary, ev: Array[Dictionary]) -> bool:
+static func _strike(board: Board, dir: int, at: Vector2i, ctx: Dictionary, ev: Array[Dictionary]) -> bool:
 	var cell := board.cells[at]
 	var foe := cell.occupant
 	var hero := board.hero
 	var bump := {"type": "bump", "dir": dir, "uid": cell.uid, "at": at, "enemy": foe.id, "dealt": 0, "taken": 0, "hp": foe.hp, "swings": []}
 	ev.append(bump)
-	var answers := 0 if acted.has(cell.uid) or Stats.trait_value(foe, "pacifist", ctx.data) > 0 else Combat.swings(foe, hero, ctx.data)
+	var fights := Stats.can_melee(foe, ctx.data) and Stats.trait_value(foe, "pacifist", ctx.data) == 0
+	var answers := 0 if _has_acted(board, foe) or not fights else Combat.swings(foe, hero, ctx.data)
 	if answers > 0:
-		acted[cell.uid] = true
+		foe.acted = board.turn
 	for i in 2:
 		if i < Combat.swings(hero, foe, ctx.data) and hero.hp > 0 and foe.hp > 0:
 			var blow := Combat.swing(hero, foe, Stats.power(hero, "melee", ctx.data), ctx)
@@ -162,12 +179,12 @@ static func _take(board: Board, cell: Cell, at: Vector2i, ctx: Dictionary, ev: A
 
 
 # Fastest first. `early` picks the enemies faster than the hero, who act before the move.
-static func _enemies_act(board: Board, early: bool, acted: Dictionary, ctx: Dictionary, ev: Array[Dictionary]) -> void:
+static func _enemies_act(board: Board, early: bool, ctx: Dictionary, ev: Array[Dictionary]) -> void:
 	var pace := Stats.value(board.hero, "speed", ctx.data)
 	var order: Array[Array] = []
 	for at in Hex.all_in_radius(board.radius):
 		var cell := board.cells[at]
-		if cell.has_enemy() and not acted.has(cell.uid):
+		if cell.has_enemy() and not _has_acted(board, cell.occupant):
 			var speed := Stats.value(cell.occupant, "speed", ctx.data)
 			if (speed > pace) == early:
 				order.append([-speed, order.size(), at])
@@ -181,13 +198,17 @@ static func _enemies_act(board: Board, early: bool, acted: Dictionary, ctx: Dict
 		var plan := intent(board, at, ctx)
 		var reach := Stats.trait_value(foe, "ranged", ctx.data)
 		if plan.get("kind") == "melee":
-			acted[cell.uid] = true
+			if not _may_hit(board, foe, ctx):
+				continue
+			foe.acted = board.turn
 			_attack(board, cell, at, ctx, ev)
 		elif reach > 0:
 			if Stats.trait_value(foe, "aggressive", ctx.data) > 0:
 				if not _hero_in_line(board, at, reach, foe):
 					continue
-			acted[cell.uid] = true
+			if not plan.is_empty() and not _may_hit(board, foe, ctx):
+				continue
+			foe.acted = board.turn
 			_shoot(board, at, reach, ctx, ev)
 
 
@@ -225,7 +246,7 @@ static func _shoot(board: Board, from: Vector2i, reach: int, ctx: Dictionary, ev
 	if at == board.hero_at:
 		shot.hit = "hero"
 		var blow := _swing_at_hero(board, foe, "ranged", ctx, ev)
-		shot.merge({"dealt": blow.dealt, "miss": blow.miss}, true)
+		shot.merge({"dealt": blow.dealt, "soaked": blow.soaked, "armour": blow.armour, "miss": blow.miss}, true)
 		_check_hero(board, foe.id, ev)
 	elif not cell.occupant.is_empty():
 		shot.hit = cell.occupant.kind
@@ -274,8 +295,11 @@ static func _end_turn(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> v
 			if healed > 0:
 				ev.append({"type": "regen", "uid": cell.uid, "amount": healed, "hp": cell.occupant.hp})
 	if board.turn % int(ctx.tunables.round_turns) == 0:
-		board.threat += int(ctx.tunables.threat_per_round)
-		ev.append({"type": "round", "round": board.turn / int(ctx.tunables.round_turns) + 1, "threat": board.threat})
+		var done := board.turn / int(ctx.tunables.round_turns)
+		var rose := done % int(ctx.tunables.rounds_per_threat) == 0
+		if rose:
+			board.threat += 1
+		ev.append({"type": "round", "round": done + 1, "threat": board.threat, "rose": rose})
 	_grow(board, ctx, ev)
 
 

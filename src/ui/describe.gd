@@ -26,8 +26,9 @@ static func unit(u: Dictionary, data: Dictionary) -> Dictionary:
 		var value := Stats.value(u, stat.id, data)
 		var tip := {"icon": stat.icon, "title": stat.name, "value": "%d%s" % [value, stat.get("suffix", "")], "text": stat.text, "detail": stat.detail}
 		if stat.base:
-			tip.grey = (stat.id == "perception" and Stats.weapon(u, "ranged", data).is_empty()) or stat.id == "arcana" # no spells yet
-			if stat.id == "arcana":
+			var none: bool = stat.id == "arcana" or (stat.id == "strength" and not Stats.can_melee(u, data)) # no spells yet
+			tip.grey = none or (stat.id == "perception" and Stats.weapon(u, "ranged", data).is_empty())
+			if none:
 				tip.value = data.strings.info.none
 			stats.append(tip)
 		elif value > 0 and value != stat.get("normal", 0):
@@ -48,7 +49,7 @@ static func unit(u: Dictionary, data: Dictionary) -> Dictionary:
 static func fights_with(u: Dictionary, kind: String, data: Dictionary) -> bool:
 	if kind == "ranged":
 		return not Stats.weapon(u, kind, data).is_empty()
-	return Stats.trait_value(u, "pacifist", data) == 0
+	return Stats.can_melee(u, data) and Stats.trait_value(u, "pacifist", data) == 0
 
 
 static func damage(u: Dictionary, kind: String, data: Dictionary) -> Dictionary:
