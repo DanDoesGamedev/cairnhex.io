@@ -59,18 +59,6 @@ func set_occupant(occupant: Dictionary) -> void:
 		add_child(token)
 
 
-# Hands the token over as this hex slides out from under it.
-func release_token() -> TokenView:
-	var old := token
-	token = null
-	return old
-
-
-func adopt(t: TokenView) -> void:
-	token = t
-	t.reparent(self)
-
-
 # Lets the old token fade while the hex is already free.
 func drop_token(fade: float, to_size := 1.25) -> void:
 	var old := token

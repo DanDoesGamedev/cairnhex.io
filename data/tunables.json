@@ -40,6 +40,7 @@
   "crowd_min": 0.25,
   "crowd_max": 3.0,
   "difficulty": "normal",
+  "edge_slide": true,
   "recentre_every": 0,
   "camera_follow": 0,
   "shift_ms": 200,

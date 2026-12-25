@@ -145,7 +145,6 @@
     "shot_hero_miss": "The {enemy}'s shot misses you.",
     "condition": "You are {condition}.",
     "round": "Threat rises to {threat}.",
-    "crumble": "A mountain breaks apart underfoot.",
     "kill": "You slay the {enemy}.",
     "enemy_attack": "The {enemy} hits you for {dealt}.",
     "enemy_attack_many": "{count} enemies hit you for {dealt}.",

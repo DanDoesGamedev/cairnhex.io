@@ -32,7 +32,7 @@ flowchart LR
   G --> A
 ```
 
-- **Hook:** every step slides the line you walk along and lets a new hex in, so each move also reshapes the dungeon.
+- **Hook:** every step pulls the line behind you along and lets a new hex in, so each move also reshapes the dungeon.
 - **Fail state:** hero HP reaches 0.
 - **Win state (MVP):** reach the depth goal (boss at threat 20). Endless after that.
 
@@ -45,11 +45,11 @@ A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and 
 1. Player picks one of 6 directions. There is no waiting. Walking at the board edge does nothing and uses no turn.
 2. **Faster enemies act** (Speed above the hero's), fastest first. No enemy may hit the hero on the turn they first come within its reach (`arrival_grace`).
 3. **The hero moves.** What is on the next hex decides how:
-   - **Empty or a pickup:** the hero steps in (taking the effect) and the line slides.
-   - **Enemy:** bump attack. The hero hits, a survivor hits back unless it is a pacifist or has already acted. If it dies, the hero steps in and the line slides.
+   - **Empty or a pickup:** the hero steps in (taking the effect) and the line behind slides.
+   - **Enemy:** bump attack. The hero hits, a survivor hits back unless it is a pacifist or has already acted. If it dies, the hero steps in and the line behind slides.
    - **Mountain:** the first bump cracks it, the second turns it to boulders. No slide.
    - **Cracked stone:** the bump caves it in and leaves a hole. No slide.
-   - **Hole:** the hero steps in and the line behind closes the gap. Nothing beyond the hole moves.
+   - **Hole:** the hero steps in, and their own hex and the line behind it close the gap.
 4. **Matches go off**, one at a time (see *Matches and combos*).
 5. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
 6. End of turn, in this order: modifiers with `turn_end` (fire), lit fuses, conditions and regen (hero first).
@@ -59,27 +59,29 @@ A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and 
 
 | Where | The hex | Whoever stands on it |
 |---|---|---|
-| Behind the hero | slides along | rides with it |
-| Ahead of the hero | slides on, or fills the first hole ahead | **stays put**; the ground changes under them |
+| Behind the hero | slides one step, into the hex the hero left | rides with it |
+| The hex the hero left | is used up (into a hole: it comes along and fills it) | |
+| Ahead of the hero, and off to the sides | **stays put** | **stays put** |
 
-Nothing is ever pushed off the board. A mountain that slides under someone breaks into boulders. Items have HP; one that runs out shatters and its effect is lost.
+**At the edge:** with nothing behind the hero, the line along the edge follows instead, and the new hex enters at its corner (`edge_slide`). Stepping straight from a corner towards the middle, both edges lie ahead, so only the new hex arrives. The preview shows which line will move.
+
+Nobody is ever pushed off the board, and anything ahead can be walked up to. Items have HP; one that runs out shatters and its effect is lost.
 
 ### Modifiers (`data/modifiers.json`, run by `src/sim/effects.gd`)
 
 | Moment | When |
 |---|---|
 | `enter` | the hero steps onto the hex, just before the slide |
-| `under` | the hex slides under an enemy or item |
 | `bump` | the hero bumps the hex, or whoever stands on it (after the blows) |
 | `turn_end` | every turn |
 | `match` | it is part of a match; the effects run once for the whole group |
 
 | Modifier | Does |
 |---|---|
-| Poison | enter, under, bump: Poisoned 2 (stacks to 10; loses as much health as turns left) |
-| Fire | enter, under: Burning for 2 turns. Turn end: 1 damage to everything next to it, items too |
-| Lightning | enter, under, bump: 3 damage to the nearest enemy within 2, then one jump. Works once |
-| Cracked stone | blocks. bump, under: caves in; whoever stood there is lost, with their gold |
+| Poison | enter, bump: Poisoned 2 (stacks to 10; loses as much health as turns left) |
+| Fire | enter: Burning for 2 turns. Turn end: 1 damage to everything next to it, items too |
+| Lightning | enter, bump: 3 damage to the nearest enemy within 2, then one jump. Works once |
+| Cracked stone | blocks. bump: caves in, leaving a hole |
 | Treasure | enter: 3 to 6 gold. Works once |
 
 A condition starts to count the turn after it lands. Effects are the ops in `Effects.OPS`; a new op needs code, a new modifier doesn't.
@@ -203,7 +205,7 @@ A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
 
 ### Movement models (`line_shift` chosen in #20; `slide_all` stays as a dev option)
 - **A · `slide_all`:** hero fixed at the centre; every hex slides one step opposite the input; the far-edge hexes leave; new hexes enter on the leading edge.
-- **B · `line_shift`:** hero moves one hex; only the line the hero moved along shifts; front hex drops off, new hex enters at the back (original GDD).
+- **B · `line_shift`:** hero moves one hex; only the line behind the hero shifts; the hex they left goes, a new hex enters at the back. Nothing ahead moves.
 
 ### Events (what a turn returns)
 `Turn.resolve(board, dir, ctx)` changes the board and returns a list of events. Views animate them; tests assert on them.
@@ -216,11 +218,10 @@ A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
 | `grow` | `radius`; always last, followed by a `spawn` per ring hex |
 | `bump` | `dir`, `uid`, `at`, `enemy`, `dealt`, `taken`, `hp` (left), `swings[{by, chance, miss, dealt, hp, armour}]` |
 | `kill` | `uid`, `at`, `enemy`, `cause` (`hero`, `shot`, `hole`, or a modifier, condition or ability id) |
-| `stay` | `uid` (hex it stood on), `to_uid` (hex now under it), `at`: an occupant kept its place in a slide |
 | `trigger` | `uid`, `at`, `modifier`: followed by what it did |
 | `bolt` | `at`, `to` |
 | `hero_hurt` | `dealt`, `soaked`, `hp`, `armour`, `cause`: harm to the hero from anything but an attack |
-| `paint`, `destroy`, `crumble` | `uid`, `at`, and the new `modifier` or `terrain` |
+| `paint`, `destroy` | `uid`, `at`, and the new `modifier` or `terrain` |
 | `match` | `id`, `terrain` (is it ground, not a modifier), `cells[]`, `size`, `combo`: followed by what it did |
 | `flatten` | `uid`, `at`, `terrain`: matched ground is used up |
 | `drop`, `gold` | `uid`, `at`, `occupant` or `amount` |
@@ -247,8 +248,8 @@ A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
 | `blocked` | `at`, `dir`, `reason` (`terrain`, `edge` or `no_strength`); always alone, and the board is unchanged |
 
 ### Edge cases
-- `uid` is the hex's id. An occupant can change hexes in a slide; `stay` says from which to which. What must follow a unit (`acted`, `ready`, `fuse`) is kept on the unit.
-- `slide_all` (dev option) keeps the old rule: occupants always ride their hex and can leave the board.
+- `uid` is the hex's id. An occupant always rides its hex. What must follow a unit (`acted`, `ready`, `fuse`) is kept on the unit.
+- `slide_all` (dev option) moves the whole board, so occupants can leave it.
 - Terrain with `blocks` and no `hits` can't be broken.
 - Two triggers on one hex: resolve in `data/tunables.json` → `resolve_order`.
 - Cascade guard: stop after `cascade_max` matches.
@@ -284,7 +285,7 @@ The sim reads rows; it never hard-codes them.
 
 ```json
 { "id": "poison", "name": "Poison", "cause": "poison", "art": "mod_poison", "text": "...", "detail": "...",
-  "rules": [ { "on": ["enter", "under", "bump"], "effects": [ { "op": "condition", "condition": "poisoned", "turns": 2 } ] } ] }
+  "rules": [ { "on": ["enter", "bump"], "effects": [ { "op": "condition", "condition": "poisoned", "turns": 2 } ] } ] }
 ```
 
 ### What slides in
@@ -339,6 +340,7 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `anim_speed`, `tap_skips` | animation speed (0: none); whether a move or tap finishes the turn being shown | 1, on |
 | `swipe_min_px` | swipe distance threshold | 24 |
 | `input_sense` | `walk` (go towards the swipe) or `push` (hexes slide along the swipe) | `walk` |
+| `edge_slide` | `line_shift`: with nothing behind the hero, the line along the edge follows | on |
 | `recentre_every` | `line_shift`: bring the hero back to the middle every N moves (0 = never) | 0 |
 | `camera_follow` | `line_shift`: how far the camera follows the hero (0 to 1) | 0 |
 | `layout.*` | HUD zone sizes in CSS pixels | |

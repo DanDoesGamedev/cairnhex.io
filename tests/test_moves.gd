@@ -43,12 +43,43 @@ func test_line_shift() -> String:
 			return "dir %d: hero at %s" % [dir, b.hero_at]
 		if Fixture.count(ev, "despawn") != 1 or Fixture.count(ev, "spawn") != 1 or b.cells.size() != 37:
 			return "dir %d: expected one hex out, one in" % dir
-		if b.cells[b.hero_at].uid != before.cells[Vector2i(0, 1)].uid:
-			return "dir %d: hero should ride its hex" % dir
 		for h in b.cells:
-			if not line.has(h) and b.cells[h].uid != before.cells[h].uid:
-				return "dir %d: %s is off the line but changed" % [dir, h]
+			var i := line.find(h)
+			var behind := i >= 0 and i <= line.find(Vector2i(0, 1))
+			if not behind and b.cells[h].uid != before.cells[h].uid:
+				return "dir %d: %s isn't behind the hero but changed" % [dir, h]
+			if behind and i > 0 and b.cells[h].uid != before.cells[line[i - 1]].uid:
+				return "dir %d: %s should hold the hex from behind it" % [dir, h]
 	return ""
+
+
+# With the edge right behind the hero, the line along it follows. Whatever is ahead still never moves.
+func test_edge_slides_round() -> String:
+	for from in Hex.ring(3):
+		for dir in 6:
+			var to := Hex.neighbor(from, dir)
+			if not Hex.in_board(to, 3) or Hex.in_board(Hex.neighbor(from, Hex.opposite(dir)), 3):
+				continue
+			for hole: bool in [false, true]:
+				var c := Fixture.ctx({"movement_model": "line_shift"})
+				var b := Fixture.open_board(c)
+				b.hero_at = from
+				if hole:
+					b.cells[to].terrain = "hole"
+				var before := b.snapshot()
+				var ev := Turn.resolve(b, dir, c)
+				var straight_out := from + Hex.DIRS[dir] * 3 == Vector2i.ZERO
+				var moved := Fixture.count(ev, "move") - int(hole)
+				if (moved == 0) != straight_out or b.cells.size() != 37 or b.hero_at != to:
+					return "from %s dir %d: %d hexes followed" % [from, dir, moved]
+				for h in b.cells:
+					var side := Hex.distance(h, to) <= Hex.distance(h, from) and not (hole and h == to)
+					if side and b.cells[h].uid != before.cells[h].uid:
+						return "from %s dir %d: %s is ahead but changed" % [from, dir, h]
+	var c := Fixture.ctx({"movement_model": "line_shift", "edge_slide": false})
+	var b := Fixture.open_board(c)
+	b.hero_at = Vector2i(-3, 1)
+	return "" if Fixture.count(Turn.resolve(b, Hex.Dir.E, c), "move") == 0 else "edge_slide off should move nothing"
 
 
 func test_line_shift_blocked() -> String:
@@ -70,8 +101,8 @@ func test_recentre() -> String:
 	var b := Fixture.open_board(c)
 	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0, "modifier_chance": 0.0, "modifiers": {"fire": 1}}]
 	Turn.resolve(b, Hex.Dir.E, c)
-	var under := b.cells[b.hero_at].uid
+	var next := b.cells[Hex.neighbor(b.hero_at, Hex.Dir.E)].uid
 	var ev := Turn.resolve(b, Hex.Dir.E, c)
 	if Fixture.count(ev, "recentre") != 1 or b.hero_at != Vector2i.ZERO or b.cells.size() != 37:
 		return "hero at %s, %d cells" % [b.hero_at, b.cells.size()]
-	return "" if b.cells[Vector2i.ZERO].uid == under else "hero lost its hex"
+	return "" if b.cells[Vector2i.ZERO].uid == next else "hero lost its hex"

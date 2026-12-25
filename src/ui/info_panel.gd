@@ -90,14 +90,6 @@ func selected() -> int:
 	return _uid
 
 
-# The ground slid out from under what is selected: follow it, not the hex.
-func follow(events: Array[Dictionary]) -> void:
-	for e in events:
-		if e.type == "stay" and e.uid == _uid:
-			_uid = e.to_uid
-			return
-
-
 # After every turn, and on a new board.
 func update(board: Board) -> void:
 	if board != _board:

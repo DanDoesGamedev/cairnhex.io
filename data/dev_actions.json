@@ -6,6 +6,7 @@
   { "id": "hex_orientation", "label": "Hexes",      "type": "toggle", "key": "hex_orientation", "options": ["pointy", "flat"], "new_board": true },
   { "id": "long_press",      "label": "Long press", "type": "toggle", "key": "long_press_ms",   "options": [250, 400, 600] },
   { "id": "preview",         "label": "Preview",    "type": "toggle", "key": "preview_enabled", "options": [true, false] },
+  { "id": "edge_slide",      "label": "Edge slide", "type": "toggle", "key": "edge_slide",      "options": [true, false] },
   { "id": "arrival_grace",   "label": "Safe steps", "type": "toggle", "key": "arrival_grace",   "options": [true, false] },
   { "id": "incoming",        "label": "Incoming",   "type": "toggle", "key": "incoming_visible", "options": ["none", "on_preview", "always"] },
   { "id": "match_shape",     "label": "Match",      "type": "toggle", "key": "match_shape",     "options": ["trio", "triangle", "line", "flower", "either"] },

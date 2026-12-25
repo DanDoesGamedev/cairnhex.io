@@ -140,7 +140,7 @@ func test_kill_slides_the_line() -> String:
 	var ev := Turn.resolve(b, E, c)
 	if ev[0].taken != 0 or b.hero.hp != 20 or b.hero.kills != 1 or not cell.occupant.is_empty():
 		return "a killing blow should not be answered: %s" % ev[0]
-	if b.hero_at != AT or b.cells[Vector2i(2, 0)] != cell or Fixture.count(ev, "spawn") != 1:
+	if b.hero_at != AT or b.cells[AT] != cell or Fixture.count(ev, "spawn") != 1:
 		return "line did not slide: hero %s" % b.hero_at
 	return ""
 
@@ -150,36 +150,28 @@ func test_every_step_slides() -> String:
 	var b := Fixture.open_board(c)
 	var walker := Fixture.put_enemy(b, c, Vector2i(2, 0))
 	var ev := Turn.resolve(b, E, c)
-	return "" if Fixture.count(ev, "spawn") == 1 and b.hero_at == AT and b.cells[Vector2i(3, 0)] == walker else "got %s" % [ev]
+	return "" if Fixture.count(ev, "spawn") == 1 and b.hero_at == AT and b.cells[Vector2i(2, 0)] == walker else "got %s" % [ev]
 
 
-# Ahead of the hero the ground slides out from under everyone; behind, they come along.
-func test_nobody_is_pushed_off() -> String:
+# Nothing ahead of the hero moves, so it can be walked up to; whoever is behind comes along.
+func test_only_what_is_behind_moves() -> String:
 	var c := Fixture.ctx()
 	for dir in 6:
+		var step := Hex.DIRS[dir]
 		var b := Fixture.open_board(c)
-		var ahead := Hex.DIRS[dir] * 3
-		var behind := Hex.DIRS[dir] * -2
-		var foe := Fixture.put_enemy(b, c, ahead, "grub").occupant
-		b.cells[Hex.DIRS[dir] * 2].occupant = {"kind": "pickup", "id": "herbs", "hp": 4}
-		var friend := Fixture.put_enemy(b, c, behind, "grub").occupant
-		var ev := Turn.resolve(b, dir, c)
-		if not is_same(b.cells[ahead].occupant, foe) or b.cells[Hex.DIRS[dir] * 2].occupant.get("id") != "herbs":
+		Fixture.put_enemy(b, c, step * 3, "grub")
+		b.cells[step * 2].occupant = {"kind": "pickup", "id": "herbs", "hp": 4}
+		b.cells[step * 2].modifier = "poison"
+		var ahead := [b.cells[step], b.cells[step * 2], b.cells[step * 3]]
+		var friend := Fixture.put_enemy(b, c, step * -2, "grub")
+		Turn.resolve(b, dir, c)
+		if ahead != [b.cells[step], b.cells[step * 2], b.cells[step * 3]]:
 			return "dir %d: something ahead moved" % dir
-		if not is_same(b.cells[behind + Hex.DIRS[dir]].occupant, friend) or not b.cells[Hex.DIRS[dir]].occupant.is_empty():
+		if b.cells[step * 2].occupant.get("id") != "herbs" or b.cells[step * 3].occupant.get("id") != "grub":
+			return "dir %d: whoever is ahead should stay" % dir
+		if b.cells[-step] != friend or b.hero_at != step:
 			return "dir %d: whoever was behind should ride along" % dir
-		if Fixture.count(ev, "stay") != 2:
-			return "dir %d: %s" % [dir, ev]
 	return ""
-
-
-func test_mountain_breaks_under_someone() -> String:
-	var c := Fixture.ctx()
-	var b := Fixture.open_board(c)
-	var foe := Fixture.put_enemy(b, c, Vector2i(3, 0), "grub").occupant
-	b.cells[Vector2i(2, 0)].terrain = "mountain"
-	var ev := Turn.resolve(b, E, c)
-	return "" if Fixture.count(ev, "crumble") == 1 and b.cells[Vector2i(3, 0)].terrain == "rock" and is_same(b.cells[Vector2i(3, 0)].occupant, foe) else "got %s" % [ev]
 
 
 # Walking up to an enemy or into its line of fire is free, however fast it is.
