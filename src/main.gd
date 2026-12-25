@@ -44,6 +44,7 @@ func _ready() -> void:
 	_input.direction_chosen.connect(_on_direction)
 	_input.preview_changed.connect(_on_preview)
 	_input.inspected.connect(_on_inspected)
+	_input.hovered.connect(_hud.hover)
 	_input.dev_toggled.connect(_dev.toggle)
 	_input.tapped_hero.connect(_view.skip)
 	_view.coin_target = _hud.gold_at
@@ -189,11 +190,12 @@ func _on_direction(dir: int) -> void:
 
 
 # With the dev panel's paint on, inspecting a hex changes its modifier instead.
-func _on_inspected(at: Vector2) -> void:
+func _on_inspected(at: Vector2, touch: bool) -> void:
 	var h := _view.hex_at(at)
 	var paint: String = Data.tunables.dev_paint
 	if paint == "off" or not board.cells.has(h) or h == board.hero_at:
-		_hud.select(_view.uid_at(at))
+		if _view.uid_at(at) != InfoPanel.NOTHING:
+			_hud.lock(_view.uid_at(at), touch)
 	elif not _view.playing:
 		board.cells[h].modifier = "" if board.cells[h].modifier == paint else paint
 		_view.show_board(board)

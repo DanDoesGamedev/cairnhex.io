@@ -29,7 +29,7 @@ var _marks := Node2D.new()
 var _preview: Array[Dictionary] = []
 var _danger := Node2D.new() # hatching on hexes a ranged enemy is about to fire along
 var _lines := {} # those hexes
-var _selected := -1 # uid of the hex the info panel is on
+var _selected := InfoPanel.NOTHING # uid of the hex the info panel is on
 var _sfx := Sfx.new()
 var _calm := UrlFlags.prefers_reduced_motion()
 

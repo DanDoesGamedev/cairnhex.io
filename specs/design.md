@@ -364,11 +364,12 @@ Portrait layout (390×844): top bar (HP, energy, threat, depth, menu) → board 
 | Do this | Mouse | Touch |
 |---|---|---|
 | Move | click a hex, drag, arrow keys, QWEASD, pad | tap, swipe, pad |
-| Inspect a hex, enemy or item | right-click | long press |
+| Inspect a hex, enemy or item | hover | long press |
+| Keep the info panel on it | right-click, until the lock button is clicked | the long press does, until `X` is tapped |
 | Hovertext on an icon | hover or click | tap |
 | Icon's full popup | right-click, double-click or long press | long press or double tap |
 
-- **Info panel:** docked under the board on wide screens and starts on the hero; over the bottom of the board on phones. `i` opens every number explained, `X` closes it.
+- **Info panel:** docked under the board on wide screens, where it rests on the hero; over the bottom of the board on phones. In a narrow window with a mouse it moves to the top when the mouse is low on the board, and clicks go through it until it is locked. While locked it follows its target, and lets go when that dies or leaves the board. The slide preview keeps following the mouse. `i` opens every number explained.
 - **Playback:** `Sequencer` splits a turn into beats and speeds up crowded ones. The next move, or a tap on the hero, finishes the turn being shown at once.
 - **Long press** always shows `HoldRing`: an open ring, smaller than its target, that brightens as it fills. Released early, it drains twice as fast; once full, it is gone at once.
 - **Hovertext** is for display elements only (`Tips.put`); buttons keep their own press.
