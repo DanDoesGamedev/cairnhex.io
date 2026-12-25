@@ -73,6 +73,7 @@
     "action_bar_pad": 184,
     "side_panel": 280,
     "info_panel": 142,
+    "info_clear": 70,
     "side_panel_compact": 200,
     "compact_height": 560,
     "quit_height": 48

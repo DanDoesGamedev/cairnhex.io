@@ -1,17 +1,19 @@
-# What you have selected: portrait, health, stats, traits and conditions. Docked under the board on
-# wide screens, where it starts on the hero; laid over the bottom of the board on phones.
+# What the mouse is on, or what is locked: portrait, health, stats, traits and conditions. Docked under
+# the board on wide screens, where it rests on the hero; laid over the board on phones.
 class_name InfoPanel
 extends Control
 
 signal details_pressed(info: Dictionary)
-signal closed
+signal unlocked
 
 const HERO := -1
 const NOTHING := -2
 
 var docked := false
 var _board: Board
-var _uid := NOTHING # the selected hex, HERO or NOTHING
+var _uid := NOTHING # the locked hex, HERO or NOTHING
+var _hover := NOTHING # what the mouse is on
+var _on_top := false # moved out of the mouse's way
 var _was := "" # what stood on it, so a dead enemy doesn't leave its hex selected
 var _info := {}
 var _panel := PanelContainer.new()
@@ -24,7 +26,7 @@ var _text := Label.new()
 var _stats := HBoxContainer.new()
 var _tags := HFlowContainer.new()
 var _details := Button.new()
-var _close := Button.new()
+var _unlock := Button.new() # a lock with a mouse, a cross on touch, where unlocking closes the panel
 
 
 func _init() -> void:
@@ -62,32 +64,53 @@ func _init() -> void:
 	for n: Control in [_panel, _box, head, words, facts, _portrait, _name, _sub, _hp, _text, _stats, _tags]:
 		n.mouse_filter = MOUSE_FILTER_IGNORE
 	Tips.put(self, {})
-	for b: Button in [_details, _close]:
+	for b: Button in [_details, _unlock]:
 		b.flat = true
 		b.focus_mode = FOCUS_NONE
 		b.size = Vector2(44, 44)
-		var icon := Icon.new("info" if b == _details else "close", Color(Data.art.palette.ui_gold), 20)
+		var icon := Icon.new("info" if b == _details else "lock", Color(Data.art.palette.ui_gold), 20)
 		icon.position = Vector2(12, 12)
 		b.add_child(icon)
 		add_child(b)
 	_details.tooltip_text = Data.tables.strings.info.details
 	_details.pressed.connect(func() -> void: details_pressed.emit(_info))
-	_close.tooltip_text = Data.tables.strings.info.close
-	_close.pressed.connect(closed.emit)
+	_unlock.pressed.connect(unlocked.emit)
 
 
-# uid of a hex, HERO or NOTHING.
-func select(uid: int) -> void:
+# Keeps the panel on a hex or HERO, whatever the mouse does; NOTHING lets go.
+func lock(uid: int, touch := false) -> void:
 	_uid = uid
 	_was = ""
+	_on_top = _on_top and not touch
+	(_unlock.get_child(0) as Icon).kind = "close" if touch else "lock"
+	_unlock.get_child(0).queue_redraw()
+	_unlock.tooltip_text = Data.tables.strings.info["close" if touch else "unlock"]
 	var c := _cell()
 	if c:
 		_was = c.occupant.get("id", "")
 	refresh()
 
 
+func hover(uid: int) -> void:
+	_hover = uid
+	if not locked():
+		refresh()
+
+
+func locked() -> bool:
+	return _uid != NOTHING
+
+
+# What the panel is on: what is locked, else what the mouse is on, else the hero if it is docked.
 func selected() -> int:
-	return _uid
+	if locked():
+		return _uid
+	return HERO if _hover == NOTHING and docked else _hover
+
+
+# Laid over the board only while the mouse rests on a hex: clicks and hovering go through it.
+func passing() -> bool:
+	return not docked and not locked()
 
 
 # The ground slid out from under what is selected: follow it, not the hex.
@@ -102,17 +125,22 @@ func follow(events: Array[Dictionary]) -> void:
 func update(board: Board) -> void:
 	if board != _board:
 		_board = board
-		_uid = HERO if docked else NOTHING
+		_uid = NOTHING
 	var c := _cell()
-	if _uid >= 0 and (c == null or c.occupant.get("id", "") != _was):
-		_uid = HERO if docked else NOTHING
+	if locked() and _uid != HERO and (c == null or (_was != "" and c.occupant.get("id", "") != _was)):
+		_uid = NOTHING
+		c = _cell()
+	if not locked() and _hover != HERO and c == null:
+		_hover = NOTHING # it slid off the board
 	refresh()
 
 
 func refresh() -> void:
-	visible = _uid != NOTHING and _board != null
+	visible = selected() != NOTHING and _board != null
 	if not visible:
 		return
+	_unlock.visible = locked()
+	_details.visible = not passing()
 	var c := _cell()
 	_info = Describe.unit(_board.hero, Data.tables) if c == null else Describe.cell(c, Data.tables)
 	_name.text = _info.title
@@ -135,12 +163,9 @@ func refresh() -> void:
 
 # `area` is the space it may use; it sits on the bottom edge.
 func place(area: Rect2, dock: bool) -> void:
-	if dock != docked:
-		docked = dock
-		if _uid == NOTHING and dock:
-			_uid = HERO
-		elif _uid == HERO and not dock:
-			_uid = NOTHING
+	if docked and not dock and _uid == HERO:
+		_uid = NOTHING
+	docked = dock
 	_box.vertical = not dock
 	set_meta("area", area)
 	refresh()
@@ -157,15 +182,20 @@ func _fit() -> void:
 	await get_tree().process_frame # wrapped rows only know their height once laid out
 	_panel.size.y = area.size.y if docked else 0.0
 	size = _panel.size
-	position = Vector2(area.position.x, area.end.y - size.y)
-	_details.position = Vector2(size.x - 88, 0)
-	_close.position = Vector2(size.x - 44, 0)
+	if docked:
+		_on_top = false
+	elif not locked():
+		_on_top = get_global_mouse_position().y > area.end.y - size.y - Data.tunables.layout.info_clear
+	position = Vector2(area.position.x, area.position.y if _on_top else area.end.y - size.y)
+	_details.position = Vector2(size.x - (88 if locked() else 44), 0)
+	_unlock.position = Vector2(size.x - 44, 0)
 
 
 func _cell() -> Cell:
-	if _uid >= 0 and _board:
+	var uid := selected()
+	if uid >= 0 and _board:
 		for h in _board.cells:
-			if _board.cells[h].uid == _uid:
+			if _board.cells[h].uid == uid:
 				return _board.cells[h]
 	return null
 

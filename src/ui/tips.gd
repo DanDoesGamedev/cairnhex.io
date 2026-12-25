@@ -10,6 +10,7 @@ signal opened(tip: Dictionary)
 const GROUP := "tips"
 const WIDTH := 250.0
 
+var skip := Callable() # func(node) -> bool: whether a node is out of reach for now
 var _box := PanelContainer.new()
 var _title := Label.new()
 var _text := Label.new()
@@ -46,7 +47,7 @@ func _process(_delta: float) -> void:
 func at(point: Vector2) -> Control:
 	var best: Control = null
 	for n: Control in get_tree().get_nodes_in_group(GROUP):
-		if n.is_visible_in_tree() and not n.is_queued_for_deletion() and n.get_global_rect().has_point(point):
+		if n.is_visible_in_tree() and not n.is_queued_for_deletion() and n.get_global_rect().has_point(point) and not (skip.is_valid() and skip.call(n)):
 			if best == null or n.get_global_rect().get_area() <= best.get_global_rect().get_area():
 				best = n
 	return best

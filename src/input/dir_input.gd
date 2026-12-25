@@ -1,11 +1,12 @@
 # Turns swipes, taps and keys into one signal: direction_chosen(dir).
 # Touch arrives as emulated mouse events, so phones and desktop share one path: a tap or click moves,
-# and holding still on anything inspects it. With a mouse, a right click inspects at once.
+# and holding still on anything inspects it. With a mouse, resting on a hex shows it and a right click keeps it.
 class_name DirInput
 extends Node
 
 signal direction_chosen(dir: int)
-signal inspected(at: Vector2) # a point over the board
+signal inspected(at: Vector2, touch: bool) # a point over the board
+signal hovered(uid: int) # the hex under a resting mouse, InfoPanel.HERO or NOTHING
 signal preview_changed(dir: int) # -1: nothing to preview
 signal dev_toggled
 signal tapped_hero
@@ -33,10 +34,14 @@ var _shown := -1
 var _swiped := false # this press has gone past the swipe distance
 var _double := false
 var _on: Control # the display element this press started on
+var _mouse := Vector2.INF # where a real mouse is; INF on touch, or once it leaves the window
+var _hover := InfoPanel.NOTHING
 
 
 func _process(_delta: float) -> void:
 	var held := _start != Vector2.INF
+	if not held:
+		_look()
 	if held and Time.get_ticks_msec() - _pressed_ms < Data.tunables.preview_ms:
 		return # a quick swipe shouldn't flash a preview
 	if _aim != _shown:
@@ -44,7 +49,27 @@ func _process(_delta: float) -> void:
 		preview_changed.emit(_aim)
 
 
+# Asked every frame, because a turn puts another hex under a mouse that hasn't moved.
+func _look() -> void:
+	if view == null or (blocked.is_valid() and blocked.call()):
+		return
+	var uid := InfoPanel.NOTHING
+	if _mouse != Vector2.INF and _on == null and get_viewport().gui_get_hovered_control() == null:
+		uid = view.uid_at(_mouse)
+	if uid != _hover:
+		_hover = uid
+		hovered.emit(uid)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT and _start == Vector2.INF:
+		_mouse = Vector2.INF
+		_aim = -1
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position if event.device != InputEvent.DEVICE_ID_EMULATION else Vector2.INF
 	if blocked.is_valid() and blocked.call():
 		_drop()
 		return
@@ -108,7 +133,7 @@ func _inspect(at: Vector2) -> void:
 	if _on:
 		tips.open(_on)
 	else:
-		inspected.emit(at)
+		inspected.emit(at, _mouse == Vector2.INF)
 
 
 func _release(from: Vector2, at: Vector2) -> void:

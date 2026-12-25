@@ -114,7 +114,8 @@ func setup(l: Layout) -> void:
 	for n: Control in [_log_button, _pad, _menu_button, _bag_button, _pad_toggle, _info]:
 		add_child(n)
 	_info.details_pressed.connect(func(info: Dictionary) -> void: _detail.open_info(info, layout))
-	_info.closed.connect(select.bind(InfoPanel.NOTHING))
+	_info.unlocked.connect(lock.bind(InfoPanel.NOTHING))
+	tips.skip = func(n: Control) -> bool: return _info.passing() and (n == _info or _info.is_ancestor_of(n))
 	_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for b: Button in [_log_button, _menu_button, _bag_button, _pad_toggle]:
 		b.focus_mode = Control.FOCUS_NONE # arrow keys belong to the board
@@ -140,9 +141,14 @@ func on_board(board: Board) -> void:
 	_show_hint()
 
 
-func select(uid: int) -> void:
-	_info.select(uid)
-	selection_changed.emit(uid)
+func hover(uid: int) -> void:
+	_info.hover(uid)
+	selection_changed.emit(_info.selected())
+
+
+func lock(uid: int, touch := false) -> void:
+	_info.lock(uid, touch)
+	selection_changed.emit(_info.selected())
 
 
 func on_turn(events: Array[Dictionary], board: Board) -> void:
