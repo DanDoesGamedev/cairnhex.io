@@ -75,14 +75,35 @@ func test_start_threat() -> String:
 	var item := Items.roll(9, 0.0, c, "rare")
 	var ring := Items.plain("signet")
 	var start := Items.start_threat([item, ring], c)
-	var b := Board.generate(2, c, [item, ring])
+	var marks: Array = c.tunables.grow_at.values()
+	var b := Board.generate(2, c, [item, ring], int(marks[-1]))
 	if start < 3 or b.threat != start:
 		return "said %d, was %d" % [start, b.threat]
-	if b.radius != 3 + (1 if start >= 4 else 0) + (1 if start >= 7 else 0):
+	if b.radius != 2 + marks.filter(func(at: float) -> bool: return start >= at).size():
 		return "radius %d at threat %d" % [b.radius, start]
 	if b.hero.hp != Stats.max_hp(b.hero, c.data) or b.hero.worn.size() != 2:
 		return "not dressed and healthy"
 	return "" if Board.generate(2, c).threat == 1 else "bare runs start at 1"
+
+
+# One ring is open to all; the others open once an earlier run got as deep as their mark.
+func test_growth_unlocks() -> String:
+	var c := Fixture.ctx({"grow_at": {"2": 4.0, "3": 8.0, "4": 12.0}, "grow_open": 1.0})
+	for row: Array in [[0, 3], [7, 3], [8, 4], [11, 4], [12, 5], [40, 5]]:
+		var b := Board.generate(2, c, [], row[0])
+		if b.radius != 2:
+			return "a run should start small, not at %d" % b.radius
+		b.threat = 30
+		for i in 5:
+			b.hero.hp = 20
+			b.turn = 30 * i
+			Turn._grow(b, c, [] as Array[Dictionary])
+		if b.radius != row[1]:
+			return "best threat %d: grew to %d, not %d" % [row[0], b.radius, row[1]]
+		if Board.from_snapshot(b.snapshot()).grow_at != b.grow_at:
+			return "a copy forgets the marks"
+	c.tunables.grow_open = 0.0
+	return "" if Legacy.grow_marks(40, c).is_empty() else "0 should switch growth off"
 
 
 func test_save() -> String:

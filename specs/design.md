@@ -53,7 +53,7 @@ A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and 
 4. **Matches go off**, one at a time (see *Matches and combos*).
 5. **The other enemies act**, fastest first. Whoever slid in this turn waits. Nobody attacks twice in a turn, except through Speed.
 6. End of turn, in this order: modifiers with `turn_end` (fire), lit fuses, conditions and regen (hero first).
-7. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks, up to radius 5. The next incoming hexes are rolled.
+7. Every 10th turn ends the round. The board gains a ring at the `grow_at` marks open to this run (see *After a run*). The next incoming hexes are rolled.
 
 **What a slide moves**
 
@@ -187,7 +187,8 @@ A hook never sets off other hooks. The Viper Loop from the mockup, as an item:
 
 - **Summary:** counted from the events of the run (`src/core/run_stats.gd`).
 - **Reaper:** see *Equipment and death* below. **Stash:** `stash_size` items.
-- **Next run:** bring up to `loadout_slots` ancestral items, one for each slot. Starting threat = 1 + their power × `threat_per_power`, at most `start_threat_max`. The board starts at the size that threat has.
+- **Next run:** bring up to `loadout_slots` ancestral items, one for each slot. Starting threat = 1 + their power × `threat_per_power`, at most `start_threat_max`. The board starts at the size that threat has, as far as growth is unlocked.
+- **Board growth unlocks by playing:** the first ring (threat 4) is open to everyone. The rings at threat 8 and 12 each open for good once a run has reached that threat, and count from the next run on. The summary says when one opens; the threat popup says what opens the next.
 - **Ancestral gear is never lost:** what you bring is a copy, so the stash only grows. The reaper adds to it. `ancestral_returns` (dev panel) can switch this off: then what you bring has to be won back.
 - **Save:** `user://save.json` (IndexedDB in a browser), versioned, with a migration for each step (`src/core/save_file.gd`).
 
@@ -304,7 +305,8 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `directions` | 4 or 6 | 6 |
 | `hex_orientation` | `pointy` or `flat` | `pointy` |
 | `board_radius` | board size at the start of a run (radius 2 = 19 hexes) | 2 |
-| `grow_at` | threat at which each radius grows by one | 2: 2, 3: 4, 4: 7 |
+| `grow_at` | threat at which each radius grows by one | 2: 4, 3: 8, 4: 12 |
+| `grow_open` | how many of those marks are open from the first run (0 switches growth off) | 1 |
 | `safe_spawn_radius` | enemies never appear this close to the hero | 1 |
 | `crowd_min`, `crowd_max` | limits of the crowd factor | 0.25, 3 |
 | `difficulty` | row in `data/difficulties.json` | `normal` |

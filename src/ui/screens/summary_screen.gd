@@ -15,7 +15,7 @@ func _init() -> void:
 	_next = button(Data.tables.strings.summary.next, func() -> void: go.emit("hub" if _params.abandoned else "reaper", _params))
 
 
-# params: {board, stats: RunStats, seconds, best, abandoned}
+# params: {board, stats: RunStats, seconds, best, widens: threats newly open to growth, abandoned}
 func open(params: Dictionary) -> void:
 	_params = params
 	empty(_body)
@@ -28,6 +28,8 @@ func open(params: Dictionary) -> void:
 		label(Data.tables.strings.died_by.format({"cause": LogFormatter.cause(stats.killer, Data.tables)}), "ui_text", "", HORIZONTAL_ALIGNMENT_CENTER, _body)
 	if params.best:
 		label(s.best, "ui_gold", "", HORIZONTAL_ALIGNMENT_CENTER, _body)
+	if not params.widens.is_empty():
+		label(s.widens.format({"marks": " and ".join(params.widens.map(func(v: float) -> String: return str(int(v))))}), "ui_gold", "", HORIZONTAL_ALIGNMENT_CENTER, _body)
 	var heads := HBoxContainer.new()
 	_body.add_child(heads)
 	for head: Array in [[s.time, "%d:%02d" % [params.seconds / 60, params.seconds % 60]], [s.turns, str(board.turn)], [s.level, str(board.hero.level)]]:
