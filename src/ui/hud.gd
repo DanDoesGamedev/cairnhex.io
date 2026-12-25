@@ -223,11 +223,11 @@ func _show_board(board: Board) -> void:
 	var of := int(Data.tunables.round_turns)
 	_turns = board.turn % of
 	var climb := of * int(Data.tunables.rounds_per_threat)
-	var words := {"left": climb - board.turn % climb, "rounds": int(Data.tunables.rounds_per_threat), "round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat, "marks": ", ".join(Data.tunables.grow_at.values().map(func(v: float) -> String: return str(int(v))))}
+	var words := {"left": climb - board.turn % climb, "rounds": int(Data.tunables.rounds_per_threat), "round": board.turn / of + 1, "turn": _turns, "of": of, "threat": board.threat}
 	_threat_title.text = _s.threat if layout.mode == Layout.Mode.PORTRAIT else String(_s.round).format(words)
 	var next := Threat.upcoming(board.threat, Data.tables)
 	var mark := {"at": next[0], "name": next[1].name, "text": next[1].text}
-	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": "%s %s" % [_s.info.threat_next.format(mark), _s.info.threat_detail.format(words)]})
+	Tips.put(_threat, {"icon": "skull", "title": _s.info.threat, "text": _s.info.threat_text.format(words), "detail": " ".join([_s.info.threat_next.format(mark), _growth_text(), _s.info.threat_detail.format(words)])})
 	_progress.get_child(0).get_child(-1).text = String(_s.stage).format(mark)
 	_track.queue_redraw()
 	Tips.put(_round, {"icon": "round", "title": _s.info.round.format(words), "text": _s.info.round_text.format(words), "detail": _s.info.round_detail.format(words)})
@@ -255,6 +255,19 @@ func _show_board(board: Board) -> void:
 		var chip := Chip.new(tip)
 		chip.custom_minimum_size.x = 18
 		_state.add_child(chip)
+
+
+# When this run's board grows, and what makes later ones grow further.
+func _growth_text() -> String:
+	var marks := _board.grow_at.values().map(func(v: float) -> String: return str(int(v)))
+	var parts: PackedStringArray = []
+	if not marks.is_empty():
+		parts.append(_s.info.grow_marks.format({"marks": ", ".join(marks)}))
+	var all: Array = Data.tunables.grow_at.values()
+	if not marks.is_empty() and marks.size() < all.size():
+		var at := int(all[marks.size()])
+		parts.append(_s.info.grow_opened if _board.threat >= at else String(_s.info.grow_locked).format({"at": at}))
+	return " ".join(parts)
 
 
 # Where the gold counter is on screen.

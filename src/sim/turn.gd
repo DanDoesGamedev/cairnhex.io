@@ -307,9 +307,9 @@ static func _end_turn(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> v
 	_grow(board, ctx, ev)
 
 
-# The board gains a ring at each threat mark.
+# The board gains a ring at each threat mark open to this run.
 static func _grow(board: Board, ctx: Dictionary, ev: Array[Dictionary]) -> void:
-	var mark: Variant = ctx.tunables.grow_at.get(str(board.radius))
+	var mark: Variant = board.grow_at.get(str(board.radius))
 	if mark == null or board.threat < mark:
 		return
 	board.radius += 1

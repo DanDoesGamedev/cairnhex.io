@@ -91,7 +91,7 @@ func _process(_delta: float) -> void:
 
 func new_board() -> void:
 	Rng.reseed(Rng.current.seed_value) # rewind the streams so a seed always gives the same board
-	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current), _worn)
+	board = Board.generate(int(Data.tunables.board_radius), Data.ctx(Rng.current), _worn, Save.data.meta.best_threat)
 	_run = RunStats.new()
 	_run_from_ms = Time.get_ticks_msec()
 	_input.board = board
@@ -117,8 +117,11 @@ func _on_page_changed(page: String) -> void:
 func _end_run(abandoned := false) -> void:
 	if _flow.page != "":
 		return
+	var ctx := Data.ctx(Rng.current)
+	var had := Legacy.grow_marks(Save.data.meta.best_threat, ctx)
 	var best := Save.end_run(board.threat)
-	_flow.open("summary", {"board": board, "stats": _run, "best": best, "abandoned": abandoned, "seconds": (Time.get_ticks_msec() - _run_from_ms) / 1000})
+	var widens := Legacy.grow_marks(Save.data.meta.best_threat, ctx).values().slice(had.size())
+	_flow.open("summary", {"board": board, "stats": _run, "best": best, "widens": widens, "abandoned": abandoned, "seconds": (Time.get_ticks_msec() - _run_from_ms) / 1000})
 
 
 # Between turns: death, then finds, then perks, then the queued move. Asked again whenever a sheet closes.

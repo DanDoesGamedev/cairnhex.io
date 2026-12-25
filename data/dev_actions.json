@@ -3,6 +3,7 @@
   { "id": "difficulty",      "label": "Difficulty", "type": "toggle", "key": "difficulty",      "options": ["easy", "normal", "hard"] },
   { "id": "directions",      "label": "Directions", "type": "toggle", "key": "directions",      "options": [6, 4] },
   { "id": "board_radius",    "label": "Radius",     "type": "toggle", "key": "board_radius",    "options": [2, 3, 4, 5], "new_board": true },
+  { "id": "grow_open",       "label": "Growth",     "type": "toggle", "key": "grow_open",       "options": [0, 1, 3], "names": { "0": "none", "1": "unlocks", "3": "all open" }, "new_board": true },
   { "id": "hex_orientation", "label": "Hexes",      "type": "toggle", "key": "hex_orientation", "options": ["pointy", "flat"], "new_board": true },
   { "id": "long_press",      "label": "Long press", "type": "toggle", "key": "long_press_ms",   "options": [250, 400, 600] },
   { "id": "preview",         "label": "Preview",    "type": "toggle", "key": "preview_enabled", "options": [true, false] },
