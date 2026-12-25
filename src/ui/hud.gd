@@ -147,7 +147,6 @@ func select(uid: int) -> void:
 
 func on_turn(events: Array[Dictionary], board: Board) -> void:
 	_show_board(board)
-	_info.follow(events)
 	_info.update(board)
 	selection_changed.emit(_info.selected())
 	_now = LogFormatter.line(events, Data.tables)

@@ -43,11 +43,13 @@ func test_line_shift() -> String:
 			return "dir %d: hero at %s" % [dir, b.hero_at]
 		if Fixture.count(ev, "despawn") != 1 or Fixture.count(ev, "spawn") != 1 or b.cells.size() != 37:
 			return "dir %d: expected one hex out, one in" % dir
-		if b.cells[b.hero_at].uid != before.cells[Vector2i(0, 1)].uid:
-			return "dir %d: hero should ride its hex" % dir
 		for h in b.cells:
-			if not line.has(h) and b.cells[h].uid != before.cells[h].uid:
-				return "dir %d: %s is off the line but changed" % [dir, h]
+			var i := line.find(h)
+			var behind := i >= 0 and i <= line.find(Vector2i(0, 1))
+			if not behind and b.cells[h].uid != before.cells[h].uid:
+				return "dir %d: %s isn't behind the hero but changed" % [dir, h]
+			if behind and i > 0 and b.cells[h].uid != before.cells[line[i - 1]].uid:
+				return "dir %d: %s should hold the hex from behind it" % [dir, h]
 	return ""
 
 
@@ -70,8 +72,8 @@ func test_recentre() -> String:
 	var b := Fixture.open_board(c)
 	c.data.spawn = [{"threat_min": 0, "weights": {"floor": 1}, "enemy_chance": 0.0, "enemy_share": 0.1, "pickup_chance": 0.0, "modifier_chance": 0.0, "modifiers": {"fire": 1}}]
 	Turn.resolve(b, Hex.Dir.E, c)
-	var under := b.cells[b.hero_at].uid
+	var next := b.cells[Hex.neighbor(b.hero_at, Hex.Dir.E)].uid
 	var ev := Turn.resolve(b, Hex.Dir.E, c)
 	if Fixture.count(ev, "recentre") != 1 or b.hero_at != Vector2i.ZERO or b.cells.size() != 37:
 		return "hero at %s, %d cells" % [b.hero_at, b.cells.size()]
-	return "" if b.cells[Vector2i.ZERO].uid == under else "hero lost its hex"
+	return "" if b.cells[Vector2i.ZERO].uid == next else "hero lost its hex"

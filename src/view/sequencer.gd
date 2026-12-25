@@ -3,9 +3,9 @@
 class_name Sequencer
 extends RefCounted
 
-const SLIDE := ["move", "spawn", "despawn", "hero_move", "stay"]
+const SLIDE := ["move", "spawn", "despawn", "hero_move"]
 # Shown at once; the beat then holds for `effect_ms` if anyone was hurt.
-const BURST := ["trigger", "bolt", "hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "flatten", "destroy", "gold", "condition", "regen", "fuse", "blast", "crumble", "loot", "plate", "level_up"]
+const BURST := ["trigger", "bolt", "hurt", "hero_hurt", "kill", "shatter", "drop", "paint", "flatten", "destroy", "gold", "condition", "regen", "fuse", "blast", "loot", "plate", "level_up"]
 const HARM := ["hurt", "hero_hurt", "destroy"]
 const SINGLE := {"blocked": "nudge", "crack": "nudge", "nudge": "nudge", "bump": "blows", "enemy_attack": "blows", "pickup": "pickup", "round": "round", "breakpoint": "breakpoint", "match": "match"}
 const FASTEST := 0.4 # share of normal length that a crowded turn may shrink to

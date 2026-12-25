@@ -1,6 +1,6 @@
 # Resolves one turn (one move) into a list of events. Views animate the events; tests assert on them.
-# Order: faster enemies act, the hero moves (bump, pickup, the hex stepped on, the slide, what slid
-# under whom), matches go off, the other enemies act, Effects.end_turn, then the round, threat, growth and new incoming hexes.
+# Order: faster enemies act, the hero moves (bump, pickup, the hex stepped on, the slide),
+# matches go off, the other enemies act, Effects.end_turn, then the round, threat, growth and new incoming hexes.
 class_name Turn
 extends RefCounted
 

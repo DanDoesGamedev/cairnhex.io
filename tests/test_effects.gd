@@ -40,16 +40,16 @@ func test_topping_up_does_not_delay_poison() -> String:
 	return "" if Stats.condition_damage(unit, c.data) == [["poisoned", 4]] else "got %s" % unit
 
 
-# Stepping on it poisons the hero, and pushes it under whoever is next in line.
+# Stepping on it poisons the hero, and nobody else.
 func test_poison_hex() -> String:
 	var c := _ctx()
 	var b := Fixture.open_board(c)
 	b.cells[AT].modifier = "poison"
 	var foe := Fixture.put_enemy(b, c, NEXT, "grub").occupant
 	Turn.resolve(b, E, c)
-	if b.hero.conditions.is_empty() or b.hero.conditions[0].id != "poisoned" or foe.conditions.is_empty():
+	if b.hero.conditions.is_empty() or b.hero.conditions[0].id != "poisoned" or not foe.conditions.is_empty():
 		return "hero %s, enemy %s" % [b.hero, foe]
-	if b.cells[NEXT].modifier != "poison":
+	if b.cells[AT].modifier != "poison":
 		return "poison should stay on its hex"
 	b = Fixture.open_board(c)
 	foe = Fixture.put_enemy(b, c, AT).occupant
@@ -71,8 +71,8 @@ func test_fire_hex() -> String:
 		return "near %d, on %d, hero %d: %s" % [near.hp, on.hp, b.hero.hp, ev]
 	b = Fixture.open_board(c)
 	b.cells[AT].modifier = "fire"
-	Turn.resolve(b, E, c) # it is next to the hero now
-	return "" if b.hero.hp == 19 and b.hero.conditions[0].id == "burning" else "hero %s" % b.hero
+	Turn.resolve(b, E, c) # it only burns what is next to it, not who stands on it
+	return "" if b.hero.hp == 20 and b.hero.conditions[0].id == "burning" else "hero %s" % b.hero
 
 
 func test_lightning_hex() -> String:
@@ -85,12 +85,12 @@ func test_lightning_hex() -> String:
 	Turn.resolve(b, E, c)
 	if [first.hp, second.hp, third.hp, b.hero.hp] != [7, 7, 10, 20]:
 		return "one jump: %s" % [[first.hp, second.hp, third.hp, b.hero.hp]]
-	if b.cells[NEXT].modifier != "":
+	if b.cells[AT].modifier != "":
 		return "lightning should work once"
 	b = Fixture.open_board(c)
 	b.cells[AT].modifier = "lightning"
 	Turn.resolve(b, E, c)
-	return "" if b.cells[NEXT].modifier == "lightning" else "spent on nobody"
+	return "" if b.cells[AT].modifier == "lightning" else "spent on nobody"
 
 
 func test_treasure_and_gold() -> String:
@@ -99,13 +99,13 @@ func test_treasure_and_gold() -> String:
 	b.cells[AT].modifier = "treasure"
 	Fixture.put_enemy(b, c, NEXT, "grub")
 	Turn.resolve(b, E, c)
-	if b.hero.gold < 3 or b.hero.gold > 6 or b.cells[NEXT].modifier != "":
+	if b.hero.gold < 3 or b.hero.gold > 6 or b.cells[AT].modifier != "":
 		return "treasure gave %d" % b.hero.gold
 	for i in 200:
 		b = Fixture.open_board(c)
 		Fixture.put_enemy(b, c, AT).occupant.hp = 1
 		var ev := Turn.resolve(b, E, c)
-		if b.hero.gold < 1 or b.hero.gold > 2 or Fixture.count(ev, "drop") != 1 or not b.cells[NEXT].occupant.is_empty():
+		if b.hero.gold < 1 or b.hero.gold > 2 or Fixture.count(ev, "drop") != 1 or not b.cells[AT].occupant.is_empty():
 			return "a killing bump should pick up 1 to 2 gold: %d" % b.hero.gold
 	b = Fixture.open_board(c)
 	Fixture.put_enemy(b, c, FAR, "brute").occupant.hp = 1
@@ -121,33 +121,24 @@ func test_stone_caves_in() -> String:
 	var b := Fixture.open_board(c)
 	b.cells[AT].modifier = "stone"
 	var ev := Turn.resolve(b, E, c)
-	if b.hero_at != Vector2i.ZERO or b.cells[AT].terrain != "hole" or b.cells[AT].modifier != "" or b.turn != 1:
-		return "bump: %s" % [ev]
-	b = Fixture.open_board(c)
-	b.cells[NEXT].modifier = "stone"
-	Fixture.put_enemy(b, c, FAR, "brute")
-	ev = Turn.resolve(b, E, c)
-	return "" if b.cells[FAR].terrain == "hole" and b.cells[FAR].occupant.is_empty() and Fixture.count(ev, "drop") == 0 and b.hero.kills == 1 else "under: %s" % [ev]
+	return "" if b.hero_at == Vector2i.ZERO and b.cells[AT].terrain == "hole" and b.cells[AT].modifier == "" and b.turn == 1 else "bump: %s" % [ev]
 
 
-# The slide stops at the first hole ahead and fills it; what lies beyond doesn't move.
+# Stepping into a hole closes it with the hero's own hex. A hole further on waits, like everything ahead.
 func test_holes_close() -> String:
 	for gap: Vector2i in [AT, NEXT]:
 		var c := _ctx()
 		var b := Fixture.open_board(c)
 		b.cells[gap].terrain = "hole"
 		var hole := b.cells[gap].uid
-		var beyond := b.cells[FAR].uid
+		var own := b.cells[Vector2i.ZERO].uid
 		var ev := Turn.resolve(b, E, c)
-		var uids := {}
-		for h in b.cells:
-			uids[b.cells[h].uid] = true
-			if b.cells[h].terrain == "hole":
-				return "%s: still open" % gap
-		if uids.has(hole) or uids.size() != 37 or b.cells[FAR].uid != beyond or b.hero_at != AT:
-			return "%s: %d hexes, hero %s" % [gap, uids.size(), b.hero_at]
-		if Fixture.count(ev, "spawn") != 1 or Fixture.count(ev, "despawn") != 1:
-			return "%s: one hex in, the hole out: %s" % [gap, ev]
+		if Fixture.count(ev, "spawn") != 1 or Fixture.count(ev, "despawn") != 1 or b.cells.size() != 37 or b.hero_at != AT:
+			return "%s: one hex in, one out: %s" % [gap, ev]
+		if gap == AT and b.cells[AT].uid != own:
+			return "the hole should close"
+		if gap == NEXT and (b.cells[NEXT].uid != hole or b.cells[NEXT].terrain != "hole"):
+			return "a hole further on should wait"
 	var c := _ctx()
 	c.tunables.arrival_grace = false
 	var b := Fixture.open_board(c)
@@ -161,7 +152,7 @@ func test_rotling_leaves_poison() -> String:
 	var b := Fixture.open_board(c)
 	Fixture.put_enemy(b, c, AT, "rotling").occupant.hp = 1
 	Turn.resolve(b, E, c)
-	return "" if b.cells[NEXT].modifier == "poison" and b.hero.conditions[0].id == "poisoned" else "hero %s" % b.hero
+	return "" if b.cells[AT].modifier == "poison" and b.hero.conditions[0].id == "poisoned" else "hero %s" % b.hero
 
 
 # Lit on arrival, then two turns' warning.

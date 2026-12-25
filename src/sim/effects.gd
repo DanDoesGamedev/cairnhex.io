@@ -13,9 +13,9 @@ const OPS := {
 	"paint": ["modifier"], # changes the hex's modifier
 	"destroy": [], # leaves a hole; whatever stood there is lost
 }
-# When a modifier acts. enter: the hero steps on. under: it slides under an enemy or item. bump: the
-# hero bumps it or whoever stands on it. turn_end: every turn. match: it is part of one (Matches).
-const MOMENTS := ["enter", "under", "bump", "turn_end", "match"]
+# When a modifier acts. enter: the hero steps on. bump: the hero bumps it or whoever stands on it.
+# turn_end: every turn. match: it is part of one (Matches).
+const MOMENTS := ["enter", "bump", "turn_end", "match"]
 
 
 # Runs the modifier on a hex, if it has something to do now. `hero_here`: the hero is the one on it.

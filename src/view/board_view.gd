@@ -233,9 +233,6 @@ func _play_burst(e: Dictionary) -> void:
 			_views[e.uid].modifier = ""
 			_views[e.uid].set_terrain("hole", 0)
 			_burst_stone(_px(e.at))
-		"crumble":
-			_views[e.uid].set_terrain(e.terrain, 0)
-			_burst_stone(_px(e.at))
 		"gold":
 			_say(_px(e.at), "+%d" % e.amount, "treasure")
 			Fx.sparks(_world, _px(e.at), Color(p.treasure))
@@ -324,7 +321,6 @@ func _play_slide(events: Array[Dictionary]) -> void:
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var t: float = Data.tunables.shift_ms * _pace / 1000.0
 	_tween.tween_interval(t)
-	_hand_over(events, t)
 	for e in events:
 		match e.type:
 			"move":
@@ -345,17 +341,6 @@ func _play_slide(events: Array[Dictionary]) -> void:
 				_tween.tween_property(_hero, "position", _px(e.to), t)
 				_tween.tween_property(_world, "position", _camera(e.to), t)
 	await _tween.finished
-
-
-# Whoever stands ahead of the hero stays put while its hex slides away and the next one arrives.
-func _hand_over(events: Array[Dictionary], t: float) -> void:
-	var held := {}
-	for e in events:
-		if e.type == "stay":
-			held[e.to_uid] = _views[e.uid].release_token()
-	for uid: int in held:
-		_views[uid].adopt(held[uid])
-		_tween.tween_property(held[uid], "position", Vector2.ZERO, t)
 
 
 # The hero leans at something that doesn't give way (yet).

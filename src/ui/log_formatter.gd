@@ -2,7 +2,7 @@
 class_name LogFormatter
 extends RefCounted
 
-const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "stay", "trigger", "paint", "drop", "bolt", "nudge", "flatten", "plate"]
+const SILENT := ["shift", "move", "spawn", "despawn", "hero_move", "recentre", "hurt", "regen", "trigger", "paint", "drop", "bolt", "nudge", "flatten", "plate"]
 
 
 # "" when nothing worth telling happened.
