@@ -63,6 +63,8 @@ A **turn** is one hex move. A **round** is 10 turns. **Threat** starts at 1 and 
 | The hex the hero left | is used up (into a hole: it comes along and fills it) | |
 | Ahead of the hero, and off to the sides | **stays put** | **stays put** |
 
+**At the edge:** with nothing behind the hero, the line along the edge follows instead, and the new hex enters at its corner (`edge_slide`). Stepping straight from a corner towards the middle, both edges lie ahead, so only the new hex arrives. The preview shows which line will move.
+
 Nobody is ever pushed off the board, and anything ahead can be walked up to. Items have HP; one that runs out shatters and its effect is lost.
 
 ### Modifiers (`data/modifiers.json`, run by `src/sim/effects.gd`)
@@ -338,6 +340,7 @@ Enemy chance for a new hex = `enemy_chance` for the current threat × terrain ×
 | `anim_speed`, `tap_skips` | animation speed (0: none); whether a move or tap finishes the turn being shown | 1, on |
 | `swipe_min_px` | swipe distance threshold | 24 |
 | `input_sense` | `walk` (go towards the swipe) or `push` (hexes slide along the swipe) | `walk` |
+| `edge_slide` | `line_shift`: with nothing behind the hero, the line along the edge follows | on |
 | `recentre_every` | `line_shift`: bring the hero back to the middle every N moves (0 = never) | 0 |
 | `camera_follow` | `line_shift`: how far the camera follows the hero (0 to 1) | 0 |
 | `layout.*` | HUD zone sizes in CSS pixels | |

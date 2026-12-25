@@ -53,6 +53,35 @@ func test_line_shift() -> String:
 	return ""
 
 
+# With the edge right behind the hero, the line along it follows. Whatever is ahead still never moves.
+func test_edge_slides_round() -> String:
+	for from in Hex.ring(3):
+		for dir in 6:
+			var to := Hex.neighbor(from, dir)
+			if not Hex.in_board(to, 3) or Hex.in_board(Hex.neighbor(from, Hex.opposite(dir)), 3):
+				continue
+			for hole: bool in [false, true]:
+				var c := Fixture.ctx({"movement_model": "line_shift"})
+				var b := Fixture.open_board(c)
+				b.hero_at = from
+				if hole:
+					b.cells[to].terrain = "hole"
+				var before := b.snapshot()
+				var ev := Turn.resolve(b, dir, c)
+				var straight_out := from + Hex.DIRS[dir] * 3 == Vector2i.ZERO
+				var moved := Fixture.count(ev, "move") - int(hole)
+				if (moved == 0) != straight_out or b.cells.size() != 37 or b.hero_at != to:
+					return "from %s dir %d: %d hexes followed" % [from, dir, moved]
+				for h in b.cells:
+					var side := Hex.distance(h, to) <= Hex.distance(h, from) and not (hole and h == to)
+					if side and b.cells[h].uid != before.cells[h].uid:
+						return "from %s dir %d: %s is ahead but changed" % [from, dir, h]
+	var c := Fixture.ctx({"movement_model": "line_shift", "edge_slide": false})
+	var b := Fixture.open_board(c)
+	b.hero_at = Vector2i(-3, 1)
+	return "" if Fixture.count(Turn.resolve(b, Hex.Dir.E, c), "move") == 0 else "edge_slide off should move nothing"
+
+
 func test_line_shift_blocked() -> String:
 	var c := Fixture.ctx({"movement_model": "line_shift"})
 	c.data.terrain.mountain.erase("hits")

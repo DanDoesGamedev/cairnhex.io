@@ -608,7 +608,7 @@ func _draw_incoming() -> void:
 			continue
 		var c := _board.incoming[dir]
 		var size := maxf(hex_size * 0.62, 17.0)
-		var at := _px(Hex.line(_board.hero_at, dir, _board.radius)[0]) - _px(Hex.DIRS[dir]) * 0.42
+		var at := _px(MoveLineShift.followers(_board.hero_at, dir, _board.radius, Data.tunables)[0]) - _px(Hex.DIRS[MoveLineShift.pull(_board.hero_at, dir, _board.radius, Data.tunables)]) * 0.42
 		var ring := Hex.corners(size * 1.12, pointy)
 		var b := TriBatch.new()
 		b.poly(Transform2D(0.0, at) * ring, Color(Data.art.palette.select))

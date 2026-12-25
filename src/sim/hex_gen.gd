@@ -12,7 +12,7 @@ static func roll_incoming(board: Board, ctx: Dictionary) -> void:
 	for dir in 6:
 		var to := Hex.neighbor(board.hero_at, dir)
 		if Hex.in_board(to, board.radius):
-			board.incoming[dir] = make_cell(board, Hex.line(board.hero_at, dir, board.radius)[0], ctx, to)
+			board.incoming[dir] = make_cell(board, MoveLineShift.followers(board.hero_at, dir, board.radius, ctx.tunables)[0], ctx, to)
 
 
 # `hero_at`: where the hero will be when this hex arrives, if not where they are now.
